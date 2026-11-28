@@ -30,7 +30,44 @@ local function give_stdval(card)
 	card.mp_stdval = card.mp_stdval + (stdval.editions[card.edition and card.edition.type or 'nil'] or 0)
 end
 
-local function give_shufflevals(tbl, seed, joker)
+-- Deck shuffles: plain one-off cards keep their suit+rank list. Every other card (anything upgraded,
+-- or a plain card with an identical copy) goes into one shared line, so both players' most important
+-- cards come up together. The line is groups of identical cards: upgraded before plain, bigger first,
+-- then upgrade_order.lua, rank, Hiker chips, suit.
+local combo_pos = {}
+for i, key in ipairs(MPAPI.load_mpapi_file('api/the_order/upgrade_order.lua')) do combo_pos[key] = i end
+local rank_pos = {}
+for i, id in ipairs({ 13, 12, 11, 5, 3, 4, 2, 14, 10, 8, 6, 9, 7 }) do rank_pos[id] = i end -- K Q J 5 3 4 2 A 10 8 6 9 7
+
+local function combo(card)
+	return (card.edition and card.edition.type or 'none') .. '|' .. card.config.center_key .. '|' .. (card.seal or 'none')
+end
+
+local function identity(card)
+	return card.base.suit .. card.base.id .. '|' .. combo(card)
+end
+
+local function line_order(copies)
+	return function(a, b)
+		local ua, ub = combo(a) ~= 'none|c_base|none', combo(b) ~= 'none|c_base|none'
+		if ua ~= ub then return ua end
+		local na, nb = copies[identity(a)], copies[identity(b)]
+		if na ~= nb then return na > nb end
+		local ca, cb = combo_pos[combo(a)] or 999, combo_pos[combo(b)] or 999 -- modded combos go last
+		if ca ~= cb then return ca < cb end
+		local ra, rb = rank_pos[a.base.id] or 99, rank_pos[b.base.id] or 99
+		if ra ~= rb then return ra < rb end
+		local pa, pb = a.ability.perma_bonus or 0, b.ability.perma_bonus or 0 -- Hiker chips
+		if pa ~= pb then return pa > pb end
+		return (a.base.suit_nominal or 0) > (b.base.suit_nominal or 0) -- modded suits may not set one
+	end
+end
+
+local function give_shufflevals(tbl, seed, joker, deck)
+	local copies = {}
+	if deck then
+		for _, v in pairs(tbl) do copies[identity(v)] = (copies[identity(v)] or 0) + 1 end
+	end
 	local tables = {}
 	for k, v in pairs(tbl) do
 		local key
@@ -38,7 +75,11 @@ local function give_shufflevals(tbl, seed, joker)
 			key = v.config.center.key
 		else
 			give_stdval(v)
-			key = v.config.center.key == 'm_stone' and 'Stone' or v.base.suit .. v.base.id
+			if deck and (combo(v) ~= 'none|c_base|none' or copies[identity(v)] > 1) then
+				key = 'Line'
+			else
+				key = v.config.center.key == 'm_stone' and 'Stone' or v.base.suit .. v.base.id
+			end
 		end
 		tables[key] = tables[key] or {}
 		tables[key][#tables[key] + 1] = v
@@ -50,6 +91,8 @@ local function give_shufflevals(tbl, seed, joker)
 	for k, v in pairs(tables) do
 		if joker then
 			table.sort(v, function(a, b) return a.sort_id < b.sort_id end)
+		elseif k == 'Line' then
+			table.sort(v, line_order(copies))
 		else
 			table.sort(v, function(a, b) return a.mp_stdval > b.mp_stdval end)
 		end
@@ -94,7 +137,7 @@ function pseudoshuffle(list, seed)
 			end
 		end
 		if is_p_card then
-			give_shufflevals(list, seed)
+			give_shufflevals(list, seed, false, true)
 			table.sort(list, function(a, b) return a.mp_shuffleval > b.mp_shuffleval end)
 			return
 		end
