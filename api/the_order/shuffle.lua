@@ -34,16 +34,16 @@ end
 -- everything else (upgraded, or a plain card you have 2+ of) goes in one shared line so both players' best cards come up together.
 -- line order: upgraded before plain, bigger groups first, then upgrade_rank, then rank, Hiker chips, suit.
 
--- upgrade_rank, best first:
--- 1. polychrome  2. glass or red seal  3. holo  4. foil  5. everything else
--- ties: seal, then enhancement, then edition
+-- upgrade_rank: add up the points below, lowest goes first in line
+-- edition step is worth the most, then seal, then enhancement, then edition again as the last tiebreak
+-- glass or red seal bumps a card up to the 2000 step (poly stays at 1000)
 -- black stake and up: foil and holo swap
--- modded stuff goes last in each step
-local TIER = { polychrome = 1, holo = 3, foil = 4, none = 5 }
-local TIER_BLACK = { polychrome = 1, foil = 3, holo = 4, none = 5 }
-local SEAL = { Red = 1, Gold = 2, Purple = 3, Blue = 4, none = 5 }
-local SEAL_GLASS = { Red = 1, Purple = 2, Gold = 3, Blue = 4, none = 5 }
-local ENH = { m_glass = 1, m_lucky = 2, m_steel = 3, m_wild = 4, m_mult = 5, m_bonus = 6, m_stone = 7, c_base = 8 }
+-- modded stuff gets the worst points in each step
+local TIER = { polychrome = 1000, holo = 3000, foil = 4000, none = 5000 }
+local TIER_BLACK = { polychrome = 1000, foil = 3000, holo = 4000, none = 5000 }
+local SEAL = { Red = 100, Gold = 200, Purple = 300, Blue = 400, none = 500 }
+local SEAL_GLASS = { Red = 100, Purple = 200, Gold = 300, Blue = 400, none = 500 }
+local ENH = { m_glass = 10, m_lucky = 20, m_steel = 30, m_wild = 40, m_mult = 50, m_bonus = 60, m_stone = 70, c_base = 80 }
 local ED = { polychrome = 1, holo = 2, foil = 3, none = 4 }
 local ED_BLACK = { polychrome = 1, foil = 2, holo = 3, none = 4 }
 
@@ -51,10 +51,9 @@ local function upgrade_rank(card)
 	local ed, enh, seal = card.edition and card.edition.type or 'none', card.config.center_key, card.seal or 'none'
 	local black = (G.GAME.stake or 1) >= 4
 	local glass = enh == 'm_glass'
-	local tier = (black and TIER_BLACK or TIER)[ed] or 5
-	if tier > 2 and (glass or seal == 'Red') then tier = 2 end
-	local s = (glass and SEAL_GLASS or SEAL)[seal] or 6
-	return tier * 1000 + s * 100 + (ENH[enh] or 9) * 10 + ((black and ED_BLACK or ED)[ed] or 5)
+	local tier = (black and TIER_BLACK or TIER)[ed] or 5000
+	if tier > 2000 and (glass or seal == 'Red') then tier = 2000 end
+	return tier + ((glass and SEAL_GLASS or SEAL)[seal] or 600) + (ENH[enh] or 90) + ((black and ED_BLACK or ED)[ed] or 5)
 end
 
 local rank_pos = {}
