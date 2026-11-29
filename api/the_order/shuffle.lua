@@ -30,14 +30,11 @@ local function give_stdval(card)
 	card.mp_stdval = card.mp_stdval + (stdval.editions[card.edition and card.edition.type or 'nil'] or 0)
 end
 
--- deck shuffles: plain one-off cards keep their suit+rank list like before.
--- everything else (upgraded, or a plain card you have 2+ of) goes in one shared line so both players' best cards come up together.
--- line order: upgraded before plain, bigger groups first, then upgrade_points, then rank, Hiker chips, suit.
+-- deck shuffles: plain one-off cards keep their suit+rank list. everything else (upgraded, or 2+ identical copies)
+-- goes in one shared line so both players' best cards come up together.
+-- line order: upgraded first, bigger groups first, upgrade points, rank, hiker chips, suit
 
--- upgrade_points: add up edition + seal + enhancement, highest goes first in line
--- poly > red seal > glass are big so their combos sort themselves out, the rest mix
--- black stake and up: foil and holo swap
--- modded stuff gets 0
+-- upgrade points, highest first. black stake+ swaps foil and holo. modded stuff = 0
 local EDITION = { polychrome = 3000, holo = 25, foil = 20 }
 local EDITION_BLACK = { polychrome = 3000, foil = 25, holo = 20 }
 local SEAL = { Red = 2000, Gold = 40, Purple = 30, Blue = 20 }
@@ -47,12 +44,14 @@ local function upgrade_points(card)
 	local ed, enh, seal = card.edition and card.edition.type, card.config.center_key, card.seal
 	local points = ((G.GAME.stake or 1) >= 4 and EDITION_BLACK or EDITION)[ed] or 0
 	points = points + (SEAL[seal] or 0) + (ENHANCEMENT[enh] or 0)
-	if enh == 'm_glass' and seal == 'Purple' then points = points + 40 end -- purple beats gold on glass
+	if enh == 'm_glass' and seal == 'Purple' then points = points + 40 end
 	return points
 end
 
 local rank_pos = {}
 for i, id in ipairs({ 13, 12, 11, 5, 3, 4, 2, 14, 10, 8, 6, 9, 7 }) do rank_pos[id] = i end -- K Q J 5 3 4 2 A 10 8 6 9 7
+
+local PLAIN = 'none|c_base|none'
 
 local function combo(card)
 	return (card.edition and card.edition.type or 'none') .. '|' .. card.config.center_key .. '|' .. (card.seal or 'none')
@@ -64,7 +63,7 @@ end
 
 local function line_order(copies)
 	return function(a, b)
-		local ua, ub = combo(a) ~= 'none|c_base|none', combo(b) ~= 'none|c_base|none'
+		local ua, ub = combo(a) ~= PLAIN, combo(b) ~= PLAIN
 		if ua ~= ub then return ua end
 		local na, nb = copies[identity(a)], copies[identity(b)]
 		if na ~= nb then return na > nb end
@@ -90,7 +89,7 @@ local function give_shufflevals(tbl, seed, joker, deck)
 			key = v.config.center.key
 		else
 			give_stdval(v)
-			if deck and (combo(v) ~= 'none|c_base|none' or copies[identity(v)] > 1) then
+			if deck and (combo(v) ~= PLAIN or copies[identity(v)] > 1) then
 				key = 'Line'
 			else
 				key = v.config.center.key == 'm_stone' and 'Stone' or v.base.suit .. v.base.id
