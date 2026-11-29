@@ -126,4 +126,11 @@ goes_first('lucky beats steel', { center = 'm_lucky' }, { center = 'm_steel' })
 goes_first('stone beats plain', { center = 'm_stone', seal = 'Blue' }, { seal = 'Blue' })
 goes_first('holo beats foil on ties', { edition = 'holo', center = 'm_glass' }, { edition = 'foil', center = 'm_glass' })
 
+-- black stake and up: foil beats holo
+G.GAME.stake = 4
+goes_first('black stake: foil beats holo', { edition = 'foil' }, { edition = 'holo', center = 'm_lucky', seal = 'Gold' })
+goes_first('black stake: foil beats holo on ties', { edition = 'foil', center = 'm_glass' }, { edition = 'holo', center = 'm_glass' })
+G.GAME.stake = 3
+goes_first('green stake: holo still beats foil', { edition = 'holo' }, { edition = 'foil', center = 'm_lucky', seal = 'Gold' })
+
 print(('ok - %d checks'):format(checks))

@@ -39,6 +39,7 @@ end
 -- ties: seal red > gold > purple > blue > none (on glass purple beats gold)
 --       then enhancement glass > lucky > steel > wild > mult > bonus > stone > plain
 --       then edition poly > holo > foil > none
+-- black stake and up: foil and holo swap everywhere
 -- modded stuff goes last in each step
 local SEAL = { Red = 1, Gold = 2, Purple = 3, Blue = 4, none = 5 }
 local ENH = { m_glass = 1, m_lucky = 2, m_steel = 3, m_wild = 4, m_mult = 5, m_bonus = 6, m_stone = 7, c_base = 8 }
@@ -46,6 +47,7 @@ local ED = { polychrome = 1, holo = 2, foil = 3, none = 4 }
 
 local function upgrade_rank(card)
 	local ed, enh, seal = card.edition and card.edition.type or 'none', card.config.center_key, card.seal or 'none'
+	if (G.GAME.stake or 1) >= 4 and (ed == 'holo' or ed == 'foil') then ed = ed == 'holo' and 'foil' or 'holo' end -- swap foil and holo
 	local glass = enh == 'm_glass'
 	local tier = ed == 'polychrome' and 1 or (glass or seal == 'Red') and 2 or ed == 'holo' and 3 or ed == 'foil' and 4 or 5
 	local s = SEAL[seal] or 6
