@@ -30,12 +30,29 @@ local function give_stdval(card)
 	card.mp_stdval = card.mp_stdval + (stdval.editions[card.edition and card.edition.type or 'nil'] or 0)
 end
 
--- Deck shuffles: plain one-off cards keep their suit+rank list. Every other card (anything upgraded,
--- or a plain card with an identical copy) goes into one shared line, so both players' most important
--- cards come up together. The line is groups of identical cards: upgraded before plain, bigger first,
--- then upgrade_order.lua, rank, Hiker chips, suit.
-local combo_pos = {}
-for i, key in ipairs(MPAPI.load_mpapi_file('api/the_order/upgrade_order.lua')) do combo_pos[key] = i end
+-- deck shuffles: plain one-off cards keep their suit+rank list like before.
+-- everything else (upgraded, or a plain card you have 2+ of) goes in one shared line so both players' best cards come up together.
+-- line order: upgraded before plain, bigger groups first, then upgrade_rank, then rank, Hiker chips, suit.
+
+-- upgrade_rank, best first:
+-- 1. polychrome  2. glass or red seal  3. holo  4. foil  5. everything else
+-- ties: seal red > gold > purple > blue > none (on glass purple beats gold)
+--       then enhancement glass > lucky > steel > wild > mult > bonus > stone > plain
+--       then edition poly > holo > foil > none
+-- modded stuff goes last in each step
+local SEAL = { Red = 1, Gold = 2, Purple = 3, Blue = 4, none = 5 }
+local ENH = { m_glass = 1, m_lucky = 2, m_steel = 3, m_wild = 4, m_mult = 5, m_bonus = 6, m_stone = 7, c_base = 8 }
+local ED = { polychrome = 1, holo = 2, foil = 3, none = 4 }
+
+local function upgrade_rank(card)
+	local ed, enh, seal = card.edition and card.edition.type or 'none', card.config.center_key, card.seal or 'none'
+	local glass = enh == 'm_glass'
+	local tier = ed == 'polychrome' and 1 or (glass or seal == 'Red') and 2 or ed == 'holo' and 3 or ed == 'foil' and 4 or 5
+	local s = SEAL[seal] or 6
+	if glass and (seal == 'Gold' or seal == 'Purple') then s = 5 - s end -- swap gold and purple
+	return tier * 1000 + s * 100 + (ENH[enh] or 9) * 10 + (ED[ed] or 5)
+end
+
 local rank_pos = {}
 for i, id in ipairs({ 13, 12, 11, 5, 3, 4, 2, 14, 10, 8, 6, 9, 7 }) do rank_pos[id] = i end -- K Q J 5 3 4 2 A 10 8 6 9 7
 
@@ -53,7 +70,7 @@ local function line_order(copies)
 		if ua ~= ub then return ua end
 		local na, nb = copies[identity(a)], copies[identity(b)]
 		if na ~= nb then return na > nb end
-		local ca, cb = combo_pos[combo(a)] or 999, combo_pos[combo(b)] or 999 -- modded combos go last
+		local ca, cb = upgrade_rank(a), upgrade_rank(b)
 		if ca ~= cb then return ca < cb end
 		local ra, rb = rank_pos[a.base.id] or 99, rank_pos[b.base.id] or 99
 		if ra ~= rb then return ra < rb end
