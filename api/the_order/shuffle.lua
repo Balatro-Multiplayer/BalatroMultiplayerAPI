@@ -35,12 +35,13 @@ end
 -- line order: upgraded before plain, bigger groups first, then upgrade_rank, then rank, Hiker chips, suit.
 
 -- upgrade_rank: add up the points below, lowest goes first in line
--- edition step is worth the most, then seal, then enhancement, then edition again as the last tiebreak
--- glass or red seal bumps a card up to the 2000 step (poly stays at 1000)
+-- first step: 1000 poly + red seal, 2000 glass + red seal, 3000 other poly,
+--             4000 other glass or red seal, 5000 holo, 6000 foil, 7000 everything else
+-- then seal, then enhancement, then edition again as the last tiebreak
 -- black stake and up: foil and holo swap
 -- modded stuff gets the worst points in each step
-local TIER = { polychrome = 1000, holo = 3000, foil = 4000, none = 5000 }
-local TIER_BLACK = { polychrome = 1000, foil = 3000, holo = 4000, none = 5000 }
+local TIER = { polychrome = 3000, holo = 5000, foil = 6000, none = 7000 }
+local TIER_BLACK = { polychrome = 3000, foil = 5000, holo = 6000, none = 7000 }
 local SEAL = { Red = 100, Gold = 200, Purple = 300, Blue = 400, none = 500 }
 local SEAL_GLASS = { Red = 100, Purple = 200, Gold = 300, Blue = 400, none = 500 }
 local ENH = { m_glass = 10, m_lucky = 20, m_steel = 30, m_wild = 40, m_mult = 50, m_bonus = 60, m_stone = 70, c_base = 80 }
@@ -50,9 +51,15 @@ local ED_BLACK = { polychrome = 1, foil = 2, holo = 3, none = 4 }
 local function upgrade_rank(card)
 	local ed, enh, seal = card.edition and card.edition.type or 'none', card.config.center_key, card.seal or 'none'
 	local black = (G.GAME.stake or 1) >= 4
-	local glass = enh == 'm_glass'
-	local tier = (black and TIER_BLACK or TIER)[ed] or 5000
-	if tier > 2000 and (glass or seal == 'Red') then tier = 2000 end
+	local glass, red = enh == 'm_glass', seal == 'Red'
+	local tier = (black and TIER_BLACK or TIER)[ed] or 7000
+	if red and ed == 'polychrome' then
+		tier = 1000
+	elseif red and glass then
+		tier = 2000
+	elseif tier > 4000 and (glass or red) then
+		tier = 4000
+	end
 	return tier + ((glass and SEAL_GLASS or SEAL)[seal] or 600) + (ENH[enh] or 90) + ((black and ED_BLACK or ED)[ed] or 5)
 end
 
