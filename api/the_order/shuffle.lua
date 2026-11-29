@@ -32,35 +32,23 @@ end
 
 -- deck shuffles: plain one-off cards keep their suit+rank list like before.
 -- everything else (upgraded, or a plain card you have 2+ of) goes in one shared line so both players' best cards come up together.
--- line order: upgraded before plain, bigger groups first, then upgrade_rank, then rank, Hiker chips, suit.
+-- line order: upgraded before plain, bigger groups first, then upgrade_points, then rank, Hiker chips, suit.
 
--- upgrade_rank: add up the points below, lowest goes first in line
--- first step: 1000 poly + red seal, 2000 glass + red seal, 3000 other poly,
---             4000 other glass or red seal, 5000 holo, 6000 foil, 7000 everything else
--- then seal, then enhancement, then edition again as the last tiebreak
+-- upgrade_points: add up edition + seal + enhancement, highest goes first in line
+-- poly > red seal > glass are big so their combos sort themselves out, the rest mix
 -- black stake and up: foil and holo swap
--- modded stuff gets the worst points in each step
-local TIER = { polychrome = 3000, holo = 5000, foil = 6000, none = 7000 }
-local TIER_BLACK = { polychrome = 3000, foil = 5000, holo = 6000, none = 7000 }
-local SEAL = { Red = 100, Gold = 200, Purple = 300, Blue = 400, none = 500 }
-local SEAL_GLASS = { Red = 100, Purple = 200, Gold = 300, Blue = 400, none = 500 }
-local ENH = { m_glass = 10, m_lucky = 20, m_steel = 30, m_wild = 40, m_mult = 50, m_bonus = 60, m_stone = 70, c_base = 80 }
-local ED = { polychrome = 1, holo = 2, foil = 3, none = 4 }
-local ED_BLACK = { polychrome = 1, foil = 2, holo = 3, none = 4 }
+-- modded stuff gets 0
+local EDITION = { polychrome = 3000, holo = 25, foil = 20 }
+local EDITION_BLACK = { polychrome = 3000, foil = 25, holo = 20 }
+local SEAL = { Red = 2000, Gold = 40, Purple = 30, Blue = 20 }
+local ENHANCEMENT = { m_glass = 1500, m_lucky = 20, m_steel = 20, m_wild = 20, m_gold = 20, m_mult = 10, m_bonus = 10 }
 
-local function upgrade_rank(card)
-	local ed, enh, seal = card.edition and card.edition.type or 'none', card.config.center_key, card.seal or 'none'
-	local black = (G.GAME.stake or 1) >= 4
-	local glass, red = enh == 'm_glass', seal == 'Red'
-	local tier = (black and TIER_BLACK or TIER)[ed] or 7000
-	if red and ed == 'polychrome' then
-		tier = 1000
-	elseif red and glass then
-		tier = 2000
-	elseif tier > 4000 and (glass or red) then
-		tier = 4000
-	end
-	return tier + ((glass and SEAL_GLASS or SEAL)[seal] or 600) + (ENH[enh] or 90) + ((black and ED_BLACK or ED)[ed] or 5)
+local function upgrade_points(card)
+	local ed, enh, seal = card.edition and card.edition.type, card.config.center_key, card.seal
+	local points = ((G.GAME.stake or 1) >= 4 and EDITION_BLACK or EDITION)[ed] or 0
+	points = points + (SEAL[seal] or 0) + (ENHANCEMENT[enh] or 0)
+	if enh == 'm_glass' and seal == 'Purple' then points = points + 40 end -- purple beats gold on glass
+	return points
 end
 
 local rank_pos = {}
@@ -80,8 +68,8 @@ local function line_order(copies)
 		if ua ~= ub then return ua end
 		local na, nb = copies[identity(a)], copies[identity(b)]
 		if na ~= nb then return na > nb end
-		local ca, cb = upgrade_rank(a), upgrade_rank(b)
-		if ca ~= cb then return ca < cb end
+		local ca, cb = upgrade_points(a), upgrade_points(b)
+		if ca ~= cb then return ca > cb end
 		local ra, rb = rank_pos[a.base.id] or 99, rank_pos[b.base.id] or 99
 		if ra ~= rb then return ra < rb end
 		local pa, pb = a.ability.perma_bonus or 0, b.ability.perma_bonus or 0 -- Hiker chips
