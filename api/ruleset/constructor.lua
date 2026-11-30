@@ -22,6 +22,12 @@ local RulesetBase = SMODS.GameObject:extend({
 		return false
 	end,
 
+	-- Deprecated: declare `lobby_settings` instead. Kept so callers that check
+	-- `def.force_lobby_options` still find it on every ruleset until 2.0.
+	force_lobby_options = function(self)
+		return false
+	end,
+
 	inject = function(self)
 		G.P_CENTER_POOLS.Ruleset = G.P_CENTER_POOLS.Ruleset or {}
 		table.insert(G.P_CENTER_POOLS.Ruleset, self)
@@ -31,5 +37,9 @@ local RulesetBase = SMODS.GameObject:extend({
 function MPAPI.Ruleset(init)
 	assert(type(init) == 'table' and init.key, 'MPAPI.Ruleset: key is required')
 	init = MPAPI.resolve_layers(init)
+	if init.force_lobby_options ~= nil then
+		MPAPI.sendWarnMessage('MPAPI.Ruleset: ' .. init.key
+			.. ' declares force_lobby_options, which is deprecated and goes away in 2.0; declare lobby_settings instead')
+	end
 	return RulesetBase(init)
 end
