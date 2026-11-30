@@ -47,7 +47,9 @@ MPAPI.RejoinRefusalCode = {
 -- Why a launcher verdict failed, as the INTEGRITY notification's `reason`.
 -- DEFINITE_FAILURES mirrors DEFINITE_FAILURE_REASONS in
 -- BalatroMultiplayerServer nakama/src/integrity.ts: the reasons the server
--- treats as a final "no". A timeout is not one.
+-- treats as a final "no". A timeout is not one here: the server only reports it
+-- after two unanswered challenges in a row, and it is shown by its own notice
+-- (api/connection/integrity.lua), not the startup verify gate.
 MPAPI.IntegrityFailureReason = {
 	WRONG_RESPONSE = 'wrong_response',
 	REFUSED = 'refused',

@@ -23,6 +23,37 @@ local SESSION_REFRESH_MARGIN = 60
 -- Seconds before the timer tries again after a failed refresh.
 local SESSION_REFRESH_RETRY = 5
 
+-- Offsets (seconds after the answer is first sent) at which a launcher-integrity
+-- answer is sent again until one send succeeds. The server gives a periodic
+-- challenge 15s (CHALLENGE_TIMEOUT_MS), and one HTTP request can hold the
+-- Nakama worker for its whole 10s timeout, so a single send that stalls or
+-- fails would lose the challenge; these hedge it. The server ignores an answer
+-- to a challenge it already resolved, so a duplicate is harmless.
+local ANSWER_SEND_OFFSETS = { 0, 3, 6, 9 }
+-- When to report that no send was ever accepted, still inside the 15s window.
+local ANSWER_GIVE_UP_AFTER = 12
+
+-- Runs fn after `seconds` of real time (a paused game still counts). Does
+-- nothing without an event manager (headless tests), so a hedged resend never
+-- fires there.
+local function after_real_seconds(seconds, fn)
+	if not (G and G.E_MANAGER and Event) then
+		return
+	end
+	G.E_MANAGER:add_event(Event({
+		trigger = 'after',
+		delay = seconds,
+		timer = 'REAL',
+		blocking = false,
+		blockable = false,
+		no_delete = true,
+		func = function()
+			fn()
+			return true
+		end,
+	}))
+end
+
 -- Always the most recently constructed instance (connection.new() can run
 -- more than once per session - e.g. MPAPI.reconnect() - each call replacing
 -- the previous instance). The launcher-integrity challenge-answered callback
@@ -628,12 +659,42 @@ function connection:_publish_challenge_response(result)
 
 	local shape = result.refused and 'refused' or (result.launcher_current ~= nil and 'readiness' or 'signature')
 	local challenge_id = tostring(result.challenge_id)
-	MPAPI.sendDebugMessage('[integrity] challenge ' .. challenge_id .. ' sending answer to server (' .. shape .. ')')
-	self:_nakama_rpc('launcher_challenge_answer', body, function(err)
-		if err then
-			MPAPI.sendWarnMessage('launcher_challenge_answer failed: ' .. tostring(err))
+	local player_id = self.player_id
+	local accepted = false
+	local function send(attempt)
+		-- A reconnect in between starts a new session, whose challenge this
+		-- answer no longer belongs to.
+		if accepted or self.player_id ~= player_id then
+			return
+		end
+		MPAPI.sendDebugMessage(
+			'[integrity] challenge ' .. challenge_id .. ' sending answer to server (' .. shape .. ', attempt ' .. attempt .. ')'
+		)
+		self:_nakama_rpc('launcher_challenge_answer', body, function(err)
+			if err then
+				MPAPI.sendWarnMessage(
+					'[integrity] challenge ' .. challenge_id .. ' answer attempt ' .. attempt .. ' failed: ' .. tostring(err)
+				)
+			elseif not accepted then
+				accepted = true
+				MPAPI.sendDebugMessage(
+					'[integrity] challenge ' .. challenge_id .. ' answer accepted by server RPC (attempt ' .. attempt .. ')'
+				)
+			end
+		end)
+	end
+	for attempt, offset in ipairs(ANSWER_SEND_OFFSETS) do
+		if offset == 0 then
+			send(attempt)
 		else
-			MPAPI.sendDebugMessage('[integrity] challenge ' .. challenge_id .. ' answer accepted by server RPC')
+			after_real_seconds(offset, function()
+				send(attempt)
+			end)
+		end
+	end
+	after_real_seconds(ANSWER_GIVE_UP_AFTER, function()
+		if not accepted and self.player_id == player_id then
+			MPAPI.sendWarnMessage('[integrity] challenge ' .. challenge_id .. ' answer was never accepted by the server')
 		end
 	end)
 end
