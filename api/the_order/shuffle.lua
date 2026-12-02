@@ -33,6 +33,7 @@ end
 -- deck shuffles: plain one-off cards keep their suit+rank list. everything else (upgraded, or 2+ identical copies)
 -- goes in one shared line so both players' best cards come up together.
 -- line order: tier, bigger groups first, enhancement, seal, edition, rank, hiker chips, suit
+-- line cards are then placed by fraction of the deck, not sorted in with everything else (see place_line)
 
 local PLAIN = 'none|c_base|none'
 
@@ -121,6 +122,7 @@ local function give_shufflevals(tbl, seed, joker, deck)
 			give_stdval(v)
 			key = v.config.center.key == 'm_stone' and 'Stone' or v.base.suit .. v.base.id
 		end
+		v.mp_line = key == 'Line'
 		tables[key] = tables[key] or {}
 		tables[key][#tables[key] + 1] = v
 	end
@@ -143,6 +145,27 @@ local function give_shufflevals(tbl, seed, joker, deck)
 			G._MP_UNSAVED_PRNG = false
 		end
 		G.GAME.pseudorandom[mega_seed] = nil
+	end
+end
+
+-- line cards go to the same fraction of the deck for both players (their shared value x deck size),
+-- so plain cards and deck size differences can't push them around. everything else fills the gaps
+local function place_line(list)
+	local line, rest = {}, {}
+	for _, v in ipairs(list) do table.insert(v.mp_line and line or rest, v) end
+	local desc = function(a, b) return a.mp_shuffleval > b.mp_shuffleval end
+	table.sort(line, desc)
+	table.sort(rest, desc)
+	local n, out, prev = #list, {}, 0
+	for k, card in ipairs(line) do
+		local p = math.floor((1 - card.mp_shuffleval) * n) + 1
+		p = math.min(math.max(p, prev + 1), n - #line + k) -- keep line order, leave room for the rest
+		out[p], prev = card, p
+	end
+	local r = 1
+	for i = 1, n do
+		if not out[i] then out[i], r = rest[r], r + 1 end
+		list[i] = out[i]
 	end
 end
 
@@ -178,7 +201,7 @@ function pseudoshuffle(list, seed)
 		end
 		if is_p_card then
 			give_shufflevals(list, seed, false, true)
-			table.sort(list, function(a, b) return a.mp_shuffleval > b.mp_shuffleval end)
+			place_line(list)
 			return
 		end
 	end
