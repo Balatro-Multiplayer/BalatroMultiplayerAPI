@@ -32,7 +32,7 @@ end
 
 -- deck shuffles: plain one-off cards keep their suit+rank list. everything else (upgraded, or 2+ identical copies)
 -- goes in one shared line so both players' best cards come up together.
--- line order: upgraded first, bigger groups first, upgrade points, rank, hiker chips, suit
+-- line order: upgraded first, tier, bigger groups first, upgrade points, rank, hiker chips, suit
 
 -- upgrade points, highest first. black stake+ swaps foil and holo. modded stuff = 0
 local EDITION = { polychrome = 3000, holo = 25, foil = 20 }
@@ -46,6 +46,22 @@ local function upgrade_points(card)
 	points = points + (SEAL[seal] or 0) + (ENHANCEMENT[enh] or 0)
 	if enh == 'm_glass' and seal == 'Purple' then points = points + 40 end
 	return points
+end
+
+-- tiers, best first. a better tier always goes first, whatever the group size
+-- 1 poly+red+glass  2 poly+red  3 poly+glass  4 red+glass  5 red  6 poly  7 glass  8 holo/foil  9 everything else
+local function tier(card)
+	local poly = card.edition and card.edition.type == 'polychrome'
+	local red, glass = card.seal == 'Red', card.config.center_key == 'm_glass'
+	if poly and red and glass then return 1 end
+	if poly and red then return 2 end
+	if poly and glass then return 3 end
+	if red and glass then return 4 end
+	if red then return 5 end
+	if poly then return 6 end
+	if glass then return 7 end
+	if card.edition and card.edition.type then return 8 end
+	return 9
 end
 
 local rank_pos = {}
@@ -65,6 +81,8 @@ local function line_order(copies)
 	return function(a, b)
 		local ua, ub = combo(a) ~= PLAIN, combo(b) ~= PLAIN
 		if ua ~= ub then return ua end
+		local ta, tb = tier(a), tier(b)
+		if ta ~= tb then return ta < tb end
 		local na, nb = copies[identity(a)], copies[identity(b)]
 		if na ~= nb then return na > nb end
 		local ca, cb = upgrade_points(a), upgrade_points(b)
