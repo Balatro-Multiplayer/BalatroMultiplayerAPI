@@ -30,11 +30,8 @@ local function give_stdval(card)
 	card.mp_stdval = card.mp_stdval + (stdval.editions[card.edition and card.edition.type or 'nil'] or 0)
 end
 
--- deck shuffles: plain one-off cards keep their suit+rank list. everything else (upgraded, or 2+ identical copies)
--- goes in one shared line so both players' best cards come up together.
--- line order: tier, bigger groups first, enhancement, seal, edition, rank, hiker chips, suit
--- line cards are then placed by fraction of the deck, tier by tier, not sorted in with everything else (see place_line)
-
+-- Deck shuffles: plain cards you have one of keep their suit+rank list. Every other card joins one shared Line,
+-- sorted best first, so your Nth Line card shares a draw value with your opponent's Nth.
 local PLAIN = 'none|c_base|none'
 
 local function combo(card)
@@ -45,8 +42,6 @@ local function identity(card)
 	return card.base.suit .. card.base.id .. '|' .. combo(card)
 end
 
--- tiers, best first. a better tier always goes first, whatever the group size
--- 1 poly+red+glass  2 poly+red  3 poly+glass  4 red+glass  5 red  6 poly  7 glass  8 holo/foil  9 other upgrades  10 plain
 local function tier(card)
 	local poly = card.edition and card.edition.type == 'polychrome'
 	local red, glass = card.seal == 'Red', card.config.center_key == 'm_glass'
@@ -62,12 +57,12 @@ local function tier(card)
 	return 10
 end
 
--- tiebreaks inside a tier, best first. modded stuff goes last
+-- Tiebreaks inside a tier, best first. Modded ones go last
 local ENHANCEMENT = { m_glass = 0, m_steel = 1, m_lucky = 2, m_gold = 3, m_wild = 4, m_mult = 5, m_bonus = 6, m_stone = 7 }
 local SEAL = { Red = 1, Gold = 2, Purple = 3, Blue = 4 }
-local SEAL_GLASS = { Red = 1, Purple = 2, Gold = 3, Blue = 4 } -- purple beats gold on glass
+local SEAL_GLASS = { Red = 1, Purple = 2, Gold = 3, Blue = 4 } -- Purple beats Gold on Glass
 local EDITION = { polychrome = 1, holo = 2, foil = 3 }
-local EDITION_BLACK = { polychrome = 1, foil = 2, holo = 3 } -- black stake and up
+local EDITION_BLACK = { polychrome = 1, foil = 2, holo = 3 } -- Black Stake and up
 
 local function enhancement_pos(card)
 	return ENHANCEMENT[card.config.center_key] or (card.config.center_key == 'c_base' and 9 or 8)
@@ -88,8 +83,7 @@ for i, id in ipairs({ 13, 12, 11, 5, 3, 4, 2, 14, 10, 8, 6, 9, 7 }) do rank_pos[
 
 local function line_order(copies)
 	return function(a, b)
-		local ta, tb = tier(a), tier(b)
-		if ta ~= tb then return ta < tb end
+		if a.mp_tier ~= b.mp_tier then return a.mp_tier < b.mp_tier end
 		local na, nb = copies[identity(a)], copies[identity(b)]
 		if na ~= nb then return na > nb end
 		local ea, eb = enhancement_pos(a), enhancement_pos(b)
@@ -102,7 +96,7 @@ local function line_order(copies)
 		if ra ~= rb then return ra < rb end
 		local pa, pb = a.ability.perma_bonus or 0, b.ability.perma_bonus or 0 -- Hiker chips
 		if pa ~= pb then return pa > pb end
-		return (a.base.suit_nominal or 0) > (b.base.suit_nominal or 0) -- modded suits may not set one
+		return (a.base.suit_nominal or 0) > (b.base.suit_nominal or 0) -- modded suits may not have one
 	end
 end
 
@@ -148,14 +142,12 @@ local function give_shufflevals(tbl, seed, joker, deck)
 	end
 end
 
--- line cards go to the same fraction of the deck for both players (their shared value x deck size), so plain cards
--- and deck size differences can't push them around. it's done one tier at a time, worst first: each tier is placed
--- into what's already there, so the best tier lands exactly and only worse cards get nudged when slots clash
+-- Puts each group card at its value x deck size and fills the gaps with the cards already placed
 local function place(placed, group)
 	local n, out, prev = #placed + #group, {}, 0
 	for k, card in ipairs(group) do
 		local p = math.floor((1 - card.mp_shuffleval) * n) + 1
-		p = math.min(math.max(p, prev + 1), n - #group + k) -- keep group order, leave room for the rest
+		p = math.min(math.max(p, prev + 1), n - #group + k)
 		out[p], prev = card, p
 	end
 	local r = 1
@@ -165,6 +157,8 @@ local function place(placed, group)
 	return out
 end
 
+-- Line cards land at the same fraction of the deck for both players, whatever plain cards are around them.
+-- Placed one tier at a time, worst first, so the best tier lands exactly
 local function place_line(list)
 	local desc = function(a, b) return a.mp_shuffleval > b.mp_shuffleval end
 	local tiers, deck = {}, {}
