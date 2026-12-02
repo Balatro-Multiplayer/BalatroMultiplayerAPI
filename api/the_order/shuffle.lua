@@ -33,7 +33,7 @@ end
 -- deck shuffles: plain one-off cards keep their suit+rank list. everything else (upgraded, or 2+ identical copies)
 -- goes in one shared line so both players' best cards come up together.
 -- line order: tier, bigger groups first, enhancement, seal, edition, rank, hiker chips, suit
--- line cards are then placed by fraction of the deck, not sorted in with everything else (see place_line)
+-- line cards are then placed by fraction of the deck, tier by tier, not sorted in with everything else (see place_line)
 
 local PLAIN = 'none|c_base|none'
 
@@ -122,7 +122,7 @@ local function give_shufflevals(tbl, seed, joker, deck)
 			give_stdval(v)
 			key = v.config.center.key == 'm_stone' and 'Stone' or v.base.suit .. v.base.id
 		end
-		v.mp_line = key == 'Line'
+		v.mp_tier = key == 'Line' and tier(v) or nil
 		tables[key] = tables[key] or {}
 		tables[key][#tables[key] + 1] = v
 	end
@@ -148,25 +148,42 @@ local function give_shufflevals(tbl, seed, joker, deck)
 	end
 end
 
--- line cards go to the same fraction of the deck for both players (their shared value x deck size),
--- so plain cards and deck size differences can't push them around. everything else fills the gaps
-local function place_line(list)
-	local line, rest = {}, {}
-	for _, v in ipairs(list) do table.insert(v.mp_line and line or rest, v) end
-	local desc = function(a, b) return a.mp_shuffleval > b.mp_shuffleval end
-	table.sort(line, desc)
-	table.sort(rest, desc)
-	local n, out, prev = #list, {}, 0
-	for k, card in ipairs(line) do
+-- line cards go to the same fraction of the deck for both players (their shared value x deck size), so plain cards
+-- and deck size differences can't push them around. it's done one tier at a time, worst first: each tier is placed
+-- into what's already there, so the best tier lands exactly and only worse cards get nudged when slots clash
+local function place(placed, group)
+	local n, out, prev = #placed + #group, {}, 0
+	for k, card in ipairs(group) do
 		local p = math.floor((1 - card.mp_shuffleval) * n) + 1
-		p = math.min(math.max(p, prev + 1), n - #line + k) -- keep line order, leave room for the rest
+		p = math.min(math.max(p, prev + 1), n - #group + k) -- keep group order, leave room for the rest
 		out[p], prev = card, p
 	end
 	local r = 1
 	for i = 1, n do
-		if not out[i] then out[i], r = rest[r], r + 1 end
-		list[i] = out[i]
+		if not out[i] then out[i], r = placed[r], r + 1 end
 	end
+	return out
+end
+
+local function place_line(list)
+	local desc = function(a, b) return a.mp_shuffleval > b.mp_shuffleval end
+	local tiers, deck = {}, {}
+	for _, v in ipairs(list) do
+		if v.mp_tier then
+			tiers[v.mp_tier] = tiers[v.mp_tier] or {}
+			table.insert(tiers[v.mp_tier], v)
+		else
+			table.insert(deck, v)
+		end
+	end
+	table.sort(deck, desc)
+	for t = 10, 1, -1 do
+		if tiers[t] then
+			table.sort(tiers[t], desc)
+			deck = place(deck, tiers[t])
+		end
+	end
+	for i, v in ipairs(deck) do list[i] = v end
 end
 
 -- Rework shuffle RNG to be more consistent between players. Only takes over when
