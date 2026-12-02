@@ -32,40 +32,7 @@ end
 
 -- deck shuffles: plain one-off cards keep their suit+rank list. everything else (upgraded, or 2+ identical copies)
 -- goes in one shared line so both players' best cards come up together.
--- line order: upgraded first, tier, bigger groups first, upgrade points, rank, hiker chips, suit
-
--- upgrade points, highest first. black stake+ swaps foil and holo. modded stuff = 0
-local EDITION = { polychrome = 3000, holo = 25, foil = 20 }
-local EDITION_BLACK = { polychrome = 3000, foil = 25, holo = 20 }
-local SEAL = { Red = 2000, Gold = 40, Purple = 30, Blue = 20 }
-local ENHANCEMENT = { m_glass = 1500, m_lucky = 20, m_steel = 20, m_wild = 20, m_gold = 20, m_mult = 10, m_bonus = 10 }
-
-local function upgrade_points(card)
-	local ed, enh, seal = card.edition and card.edition.type, card.config.center_key, card.seal
-	local points = ((G.GAME.stake or 1) >= 4 and EDITION_BLACK or EDITION)[ed] or 0
-	points = points + (SEAL[seal] or 0) + (ENHANCEMENT[enh] or 0)
-	if enh == 'm_glass' and seal == 'Purple' then points = points + 40 end
-	return points
-end
-
--- tiers, best first. a better tier always goes first, whatever the group size
--- 1 poly+red+glass  2 poly+red  3 poly+glass  4 red+glass  5 red  6 poly  7 glass  8 holo/foil  9 everything else
-local function tier(card)
-	local poly = card.edition and card.edition.type == 'polychrome'
-	local red, glass = card.seal == 'Red', card.config.center_key == 'm_glass'
-	if poly and red and glass then return 1 end
-	if poly and red then return 2 end
-	if poly and glass then return 3 end
-	if red and glass then return 4 end
-	if red then return 5 end
-	if poly then return 6 end
-	if glass then return 7 end
-	if card.edition and card.edition.type then return 8 end
-	return 9
-end
-
-local rank_pos = {}
-for i, id in ipairs({ 13, 12, 11, 5, 3, 4, 2, 14, 10, 8, 6, 9, 7 }) do rank_pos[id] = i end -- K Q J 5 3 4 2 A 10 8 6 9 7
+-- line order: tier, bigger groups first, enhancement, seal, edition, rank, hiker chips, suit
 
 local PLAIN = 'none|c_base|none'
 
@@ -77,16 +44,59 @@ local function identity(card)
 	return card.base.suit .. card.base.id .. '|' .. combo(card)
 end
 
+-- tiers, best first. a better tier always goes first, whatever the group size
+-- 1 poly+red+glass  2 poly+red  3 poly+glass  4 red+glass  5 red  6 poly  7 glass  8 holo/foil  9 other upgrades  10 plain
+local function tier(card)
+	local poly = card.edition and card.edition.type == 'polychrome'
+	local red, glass = card.seal == 'Red', card.config.center_key == 'm_glass'
+	if poly and red and glass then return 1 end
+	if poly and red then return 2 end
+	if poly and glass then return 3 end
+	if red and glass then return 4 end
+	if red then return 5 end
+	if poly then return 6 end
+	if glass then return 7 end
+	if card.edition and card.edition.type then return 8 end
+	if combo(card) ~= PLAIN then return 9 end
+	return 10
+end
+
+-- tiebreaks inside a tier, best first. modded stuff goes last
+local ENHANCEMENT = { m_glass = 0, m_steel = 1, m_lucky = 2, m_gold = 3, m_wild = 4, m_mult = 5, m_bonus = 6, m_stone = 7 }
+local SEAL = { Red = 1, Gold = 2, Purple = 3, Blue = 4 }
+local SEAL_GLASS = { Red = 1, Purple = 2, Gold = 3, Blue = 4 } -- purple beats gold on glass
+local EDITION = { polychrome = 1, holo = 2, foil = 3 }
+local EDITION_BLACK = { polychrome = 1, foil = 2, holo = 3 } -- black stake and up
+
+local function enhancement_pos(card)
+	return ENHANCEMENT[card.config.center_key] or (card.config.center_key == 'c_base' and 9 or 8)
+end
+
+local function seal_pos(card)
+	if not card.seal then return 6 end
+	return (card.config.center_key == 'm_glass' and SEAL_GLASS or SEAL)[card.seal] or 5
+end
+
+local function edition_pos(card)
+	if not (card.edition and card.edition.type) then return 5 end
+	return ((G.GAME.stake or 1) >= 4 and EDITION_BLACK or EDITION)[card.edition.type] or 4
+end
+
+local rank_pos = {}
+for i, id in ipairs({ 13, 12, 11, 5, 3, 4, 2, 14, 10, 8, 6, 9, 7 }) do rank_pos[id] = i end -- K Q J 5 3 4 2 A 10 8 6 9 7
+
 local function line_order(copies)
 	return function(a, b)
-		local ua, ub = combo(a) ~= PLAIN, combo(b) ~= PLAIN
-		if ua ~= ub then return ua end
 		local ta, tb = tier(a), tier(b)
 		if ta ~= tb then return ta < tb end
 		local na, nb = copies[identity(a)], copies[identity(b)]
 		if na ~= nb then return na > nb end
-		local ca, cb = upgrade_points(a), upgrade_points(b)
-		if ca ~= cb then return ca > cb end
+		local ea, eb = enhancement_pos(a), enhancement_pos(b)
+		if ea ~= eb then return ea < eb end
+		local sa, sb = seal_pos(a), seal_pos(b)
+		if sa ~= sb then return sa < sb end
+		local da, db = edition_pos(a), edition_pos(b)
+		if da ~= db then return da < db end
 		local ra, rb = rank_pos[a.base.id] or 99, rank_pos[b.base.id] or 99
 		if ra ~= rb then return ra < rb end
 		local pa, pb = a.ability.perma_bonus or 0, b.ability.perma_bonus or 0 -- Hiker chips
@@ -105,13 +115,11 @@ local function give_shufflevals(tbl, seed, joker, deck)
 		local key
 		if joker then
 			key = v.config.center.key
+		elseif deck and (combo(v) ~= PLAIN or copies[identity(v)] > 1) then
+			key = 'Line'
 		else
 			give_stdval(v)
-			if deck and (combo(v) ~= PLAIN or copies[identity(v)] > 1) then
-				key = 'Line'
-			else
-				key = v.config.center.key == 'm_stone' and 'Stone' or v.base.suit .. v.base.id
-			end
+			key = v.config.center.key == 'm_stone' and 'Stone' or v.base.suit .. v.base.id
 		end
 		tables[key] = tables[key] or {}
 		tables[key][#tables[key] + 1] = v
