@@ -20,16 +20,17 @@ MPAPI = {}
 dofile('api/matchmaking/api.lua')
 local M = MPAPI.matchmaking
 
--- The normal window: 150, then +50 every 30 seconds, up to 600.
-check(M.ranked_spread(0) == 150 and M.ranked_spread(30) == 200 and M.ranked_spread(1000) == 600, 'normal window')
+-- The normal window: 150, then +50 every 30 seconds, up to 450.
+check(M.ranked_spread(0) == 150 and M.ranked_spread(30) == 200 and M.ranked_spread(1000) == 450, 'normal window')
 
 -- Seconds the normal window needs to span a gap; a gap past the cap takes as long as the cap.
 check(M.secs_to_span(0) == 0, 'no gap')
 check(M.secs_to_span(150) == 0, 'the starting window spans 150')
 check(M.secs_to_span(151) == 30, 'one step spans 151 to 200')
 check(M.secs_to_span(300) == 90, '300 takes three steps')
-check(M.secs_to_span(600) == 270, '600 takes nine steps')
-check(M.secs_to_span(5000) == 270, 'past the cap takes the cap time')
+check(M.secs_to_span(450) == 180, 'the cap, 450, takes six steps')
+check(M.secs_to_span(600) == 180, 'past the cap takes the cap time')
+check(M.secs_to_span(5000) == 180, 'far past the cap takes the cap time')
 
 local ranges = { floor = 1200, ceiling = 400, floorMultiplier = 1, ceilingMultiplier = 1 }
 
@@ -50,7 +51,7 @@ check(M.instant_open_at(1500, ranges) == 90, 'normal time to the edge')
 check(M.instant_open_at(1500, { floor = 1200, floorMultiplier = 2 }) == 180, 'a multiplier of 2 doubles it')
 check(M.instant_open_at(1500, { floor = 1200, floorMultiplier = 0.5 }) == 45, 'a multiplier of 0.5 halves it')
 check(M.instant_open_at(1250, ranges) == 0, 'near the edge it is open at once')
-check(M.instant_open_at(2000, ranges) == 270, 'far above takes the cap time')
+check(M.instant_open_at(2000, ranges) == 180, 'far above takes the cap time')
 check(M.instant_open_at(800, ranges) == nil, 'no range, no opening')
 
 -- Outside a range the window is the normal one.
@@ -62,9 +63,9 @@ window('upper at 0s', 1200, nil, M.ranked_window(1500, 0, ranges))
 window('upper just before it opens', 1200, nil, M.ranked_window(1500, 89, ranges))
 window('upper when it opens', 1200, nil, M.ranked_window(1500, 90, ranges))
 window('upper grows past the floor', 1150, nil, M.ranked_window(1500, 120, ranges))
-window('upper past the cap of the extra growth', 750, nil, M.ranked_window(1500, 1000, ranges))
-window('far above opens at the cap time', 1200, nil, M.ranked_window(2000, 270, ranges))
-window('far above then grows', 1150, nil, M.ranked_window(2000, 300, ranges))
+window('upper past the cap of the extra growth', 900, nil, M.ranked_window(1500, 1000, ranges))
+window('far above opens at the cap time', 1200, nil, M.ranked_window(2000, 180, ranges))
+window('far above then grows', 1150, nil, M.ranked_window(2000, 210, ranges))
 window('a multiplier of 2 holds it longer', 1200, nil, M.ranked_window(1500, 150, { floor = 1200, floorMultiplier = 2 }))
 window('and opens to the normal window', 1050, nil, M.ranked_window(1500, 180, { floor = 1200, floorMultiplier = 2 }))
 

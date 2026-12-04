@@ -7,11 +7,12 @@ MPAPI.matchmaking = MPAPI.matchmaking or {}
 -- RANKED_SPREAD_INITIAL and grows by RANKED_SPREAD_EXPAND_RATE for every
 -- RANKED_SPREAD_EXPAND_SECS spent queueing, up to RANKED_SPREAD_CAP. These are
 -- the pre-Nakama server's numbers and rule (apps/server features/matchmaking
--- elo.service.ts + queue.ts runRankedQueue on the mqtt branch).
+-- elo.service.ts + queue.ts runRankedQueue on the mqtt branch), except the cap,
+-- lowered from 600 to 450 so ranked matches stay closer in rating.
 MPAPI.matchmaking.RANKED_SPREAD_INITIAL = 150
 MPAPI.matchmaking.RANKED_SPREAD_EXPAND_RATE = 50
 MPAPI.matchmaking.RANKED_SPREAD_EXPAND_SECS = 30
-MPAPI.matchmaking.RANKED_SPREAD_CAP = 600
+MPAPI.matchmaking.RANKED_SPREAD_CAP = 450
 local DEFAULT_RATING = 600
 
 -- The ranked window after `wait_secs` in the queue. Pure.
