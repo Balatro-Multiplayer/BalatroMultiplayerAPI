@@ -20,6 +20,28 @@ Registration lives in `api/layers/`. Rulesets resolve their layers at
 construction (`MPAPI.resolve_layers` in `api/layers/fields.lua`); runtime
 modifier layers (`MPAPI.add_modifier`) stack on top of the active ruleset.
 
+### Lobby settings
+
+A ruleset or one of its declared layers can supply `lobby_settings`:
+
+```lua
+lobby_settings = {
+    starting_lives = { default = 6 },
+    the_order = { locked = false },
+}
+```
+
+Each entry has exactly one field. `default` applies unless the host has made
+a choice; `locked` masks that choice without deleting it. Omit a setting to
+inherit it. Later layers replace earlier entries by setting key. The ruleset's
+own entry wins over its layers; `default` and `locked` never merge together.
+Runtime modifiers (`MPAPI.add_modifier`) override both.
+The consuming mod defines the setting keys, their values and base defaults.
+
+`force_lobby_options` is deprecated: rulesets still get a no-op default, and a
+ruleset or layer that declares one logs a warning at construction. It is
+removed in 2.0.
+
 ## Origin
 
 The layer system was introduced in Balatro Multiplayer by
