@@ -36,6 +36,19 @@ local function warn_if_game_needs_launcher()
 	end
 end
 
+-- Whether a Ranked queue is open right now. The server follows a final
+-- timeout verdict with a QUEUE_CANCELLED for that queue
+-- (api/connection/moderation.lua), which shows its own notice.
+local function has_ranked_queue()
+	local mm = MPAPI._internal.mm
+	for _, handle in ipairs(mm and mm.handles or {}) do
+		if handle._nakama_ranked then
+			return true
+		end
+	end
+	return false
+end
+
 -- {verified, reason, message}. A failed verdict closes ranked.
 local function on_integrity(msg)
 	local A = MPAPI.anticheat
@@ -50,6 +63,17 @@ local function on_integrity(msg)
 		A.mark_server_verified()
 	else
 		A.server_verified = false
+		-- The server only reports a timeout once two challenges in a row went
+		-- unanswered. Without this the player would see nothing at all and
+		-- could think they are still queueing; a queued player gets the
+		-- cancelled-queue notice from the QUEUE_CANCELLED that follows.
+		if
+			msg.reason == MPAPI.IntegrityFailureReason.TIMEOUT
+			and not has_ranked_queue()
+			and MPAPI.show_ranked_queue_cancelled_notice
+		then
+			MPAPI.show_ranked_queue_cancelled_notice('verification_timeout')
+		end
 		if MPAPI.IntegrityFailureReason.DEFINITE_FAILURES[msg.reason] then
 			warn_if_game_needs_launcher()
 			-- Waiting out the window cannot help: ask the player now.
