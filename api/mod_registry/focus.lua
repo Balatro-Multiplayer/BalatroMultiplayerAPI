@@ -157,7 +157,11 @@ MPAPI._internal.on_lobby_connected = function(lobby)
 		end
 	end
 
-	MPAPI._internal.mod_registry.update_account_button()
+	-- Not over a run: a crash rejoin connects its lobby mid-run, and the redraw would put the
+	-- main-menu panel on top of the game (the same guard as on_lobby_disconnected below).
+	if G.STAGE ~= G.STAGES.RUN then
+		MPAPI._internal.mod_registry.update_account_button()
+	end
 end
 
 -- Called by lobby.lua after a lobby fires its 'disconnected' event, with that lobby.
