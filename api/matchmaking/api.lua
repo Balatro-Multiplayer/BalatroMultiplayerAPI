@@ -210,6 +210,14 @@ end
 -- the ticket was for: Ranked is the one that needs the launcher, so a refused
 -- ranked ticket of an unverified account (e.g. the one a dropped socket
 -- re-queues) says to restart the game, not just the server's bare English.
+-- Only when the server's own refusal IS the missing verification, though: a
+-- queue ban or Ranked switched off shows its own wording, not a restart hint.
+-- (The text is a wire contract with the server's integrity refusal.)
+local function is_integrity_refusal(err)
+	return tostring(err):lower():find('integrity verification required', 1, true) ~= nil
+end
+MPAPI.matchmaking._is_integrity_refusal = is_integrity_refusal
+
 local function show_ticket_refusal(err, ranked)
 	local function show_text()
 		if MPAPI.show_notice then
@@ -221,7 +229,7 @@ local function show_ticket_refusal(err, ranked)
 		return
 	end
 	MPAPI.refresh_account_standing(function(_, view)
-		local kind = ranked and MPAPI.QueueKind.RANKED or MPAPI.QueueKind.CASUAL
+		local kind = ranked and is_integrity_refusal(err) and MPAPI.QueueKind.RANKED or MPAPI.QueueKind.CASUAL
 		local official = MPAPI._internal.conn and MPAPI._internal.conn.is_official_server and MPAPI._internal.conn.is_official_server()
 		local refusal = view and MPAPI.standing.queue_refusal(view, kind, MPAPI.is_launcher_verified(), official)
 		if refusal then

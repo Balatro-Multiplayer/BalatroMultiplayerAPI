@@ -51,6 +51,13 @@ refuse('some other refusal', false)
 check(#shown_refusals == 0 and #shown_notices == 1 and shown_notices[1][2] == 'some other refusal',
 	'a refused casual ticket still shows the server wording (casual needs no launcher)')
 
+-- a queue ban / Ranked switched off is not a verification problem: its own wording
+refuse('You are banned from matchmaking', true)
+check(#shown_refusals == 0 and #shown_notices == 1 and shown_notices[1][2] == 'You are banned from matchmaking',
+	'a ranked ticket refused for a queue ban shows the ban wording, not the restart hint')
+refuse('Ranked matchmaking is currently disabled', true)
+check(#shown_refusals == 0 and #shown_notices == 1, 'Ranked switched off shows the server wording')
+
 launcher_verified = true
 refuse(SERVER_TEXT, true)
 check(#shown_refusals == 0 and #shown_notices == 1,
