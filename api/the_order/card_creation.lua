@@ -18,10 +18,23 @@ function create_card(_type, area, legendary, _rarity, skip_materialize, soulable
 			end
 			key_append = nil
 		end
+		local was_real = MPAPI.making_real_card
+		MPAPI.making_real_card = true
 		local c = _cc(_type, area, legendary, _rarity, skip_materialize, soulable, forced_key, key_append)
+		MPAPI.making_real_card = was_real
 		G.GAME.round_resets.ante = a
 		G.GAME.round_resets.mp_real_ante = nil
 		return c
 	end
 	return _cc(_type, area, legendary, _rarity, skip_materialize, soulable, forced_key, key_append)
+end
+
+-- Copies (Ankh, Invisible Joker, ...) are real cards too: see MPAPI.to_do_seed_key.
+local _copy_card = copy_card
+function copy_card(...)
+	local was_real = MPAPI.making_real_card
+	MPAPI.making_real_card = true
+	local c = _copy_card(...)
+	MPAPI.making_real_card = was_real
+	return c
 end
