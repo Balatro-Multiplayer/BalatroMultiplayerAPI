@@ -167,7 +167,7 @@ end
 match_indent = true
 
 # Patch To-Do List rng to be the same for both players and on every operating system
-# (MPAPI.to_do_hand). This is a vanilla bug!
+# (MPAPI.to_do_new_hand, MPAPI.to_do_seed_key). This is a vanilla bug!
 # Orbital adjacent fix is in ui/game.lua
 [[patches]]
 [patches.pattern]
@@ -175,7 +175,7 @@ target = "card.lua"
 pattern = '''while not self.ability.to_do_poker_hand do'''
 position = "before"
 payload = '''
-if MPAPI.should_use_the_order() then self.ability.to_do_poker_hand = MPAPI.to_do_hand() end
+if MPAPI.should_use_the_order() then self.ability.to_do_poker_hand = MPAPI.to_do_new_hand() end
 '''
 match_indent = true
 
@@ -183,9 +183,11 @@ match_indent = true
 [patches.pattern]
 target = "card.lua"
 pattern = '''self.ability.to_do_poker_hand = pseudorandom_element(_poker_hands, pseudoseed('to_do'))'''
-position = "at"
+position = "before"
 payload = '''
-self.ability.to_do_poker_hand = MPAPI.should_use_the_order() and MPAPI.to_do_hand(self.ability.to_do_poker_hand) or pseudorandom_element(_poker_hands, pseudoseed('to_do'))
+if MPAPI.should_use_the_order() then
+	_poker_hands = MPAPI.sorted_hand_list(self.ability.to_do_poker_hand)
+end
 '''
 match_indent = true
 

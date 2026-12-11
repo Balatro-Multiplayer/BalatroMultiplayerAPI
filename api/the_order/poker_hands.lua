@@ -18,10 +18,18 @@ function MPAPI.sorted_hand_list(current_hand)
 	return _poker_hands
 end
 
--- To Do List's hand under The Order, like Ancient Joker's suit: from a seed fixed by the
--- round, read without advancing any queue, so a card that is only shown can't move it.
-function MPAPI.to_do_hand(current_hand)
-	local resets = G.GAME.round_resets
-	local round = (resets.mp_real_ante or resets.ante) .. (G.GAME.blind_on_deck or '')
-	return pseudorandom_element(MPAPI.sorted_hand_list(current_hand), pseudoseed('to_do' .. round, G.GAME.pseudorandom.seed))
+-- To Do List under The Order keeps vanilla's shared 'to_do' queue, but only real cards draw
+-- from it: create_card and copy_card set MPAPI.making_real_card (card_creation.lua). Cards made
+-- only to be shown (collection, avatars, Lobby Info) are built with Card() and use 'false_to_do',
+-- which is what vanilla's 'title' check means to do; that check never works, as set_ability
+-- runs before the card has an area.
+function MPAPI.to_do_seed_key()
+	return MPAPI.making_real_card and 'to_do' or 'false_to_do'
+end
+
+-- A new To Do List's hand: one pick from the sorted list. Steamodded's placeholder hand is
+-- ignored; vanilla's loop rerolls when it picks the placeholder, and the placeholder differs
+-- between operating systems, so that extra pick happened on one side only.
+function MPAPI.to_do_new_hand()
+	return pseudorandom_element(MPAPI.sorted_hand_list(), pseudoseed(MPAPI.to_do_seed_key()))
 end
