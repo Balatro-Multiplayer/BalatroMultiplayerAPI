@@ -166,29 +166,6 @@ end
 '''
 match_indent = true
 
-# Patch To-Do List rng to be the same for both players and on every operating system, in any
-# lobby (api/the_order/poker_hands.lua). This is a vanilla bug!
-# Orbital adjacent fix is in ui/game.lua
-[[patches]]
-[patches.pattern]
-target = "card.lua"
-pattern = '''while not self.ability.to_do_poker_hand do'''
-position = "before"
-payload = '''
-self.ability.to_do_poker_hand = MPAPI.to_do_new_hand()
-'''
-match_indent = true
-
-[[patches]]
-[patches.pattern]
-target = "card.lua"
-pattern = '''self.ability.to_do_poker_hand = pseudorandom_element(_poker_hands, pseudoseed('to_do'))'''
-position = "at"
-payload = '''
-self.ability.to_do_poker_hand = MPAPI.to_do_reset_hand(self.ability.to_do_poker_hand) or pseudorandom_element(_poker_hands, pseudoseed('to_do'))
-'''
-match_indent = true
-
 # STEAMODDED BUG - fix for certificate calling pseudorandom for no reason.
 # Ported from BalatroMultiplayerPvP/lovely/TheOrder.toml (formerly duplicated
 # there, unconditionally -- both PvP and API's TheOrder.toml patched this same

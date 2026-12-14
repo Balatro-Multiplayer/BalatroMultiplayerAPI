@@ -10,22 +10,18 @@ function MPAPI.sorted_hand_list(current_hand)
 	return hands
 end
 
--- To Do List in a lobby, with or without The Order. A new card takes one pick from the sorted
+-- To Do List in a synced run (MPAPI.in_synced_run). A new card takes one pick from the sorted
 -- list (so Steamodded's placeholder hand can't cause a reroll), and only real cards
 -- (card_creation.lua) draw from 'to_do': vanilla's 'title' check means to skip cards that are
--- only shown, but it never fires. Outside a lobby these return nil and vanilla picks.
-local function synced()
-	return MPAPI.should_use_the_order() or MPAPI.get_current_lobby()
-end
-
+-- only shown, but it never fires. Outside a synced run these return nil and vanilla picks.
 function MPAPI.to_do_new_hand()
-	if synced() then
+	if MPAPI.in_synced_run() then
 		return pseudorandom_element(MPAPI.sorted_hand_list(), pseudoseed(MPAPI.making_real_card and 'to_do' or 'false_to_do'))
 	end
 end
 
 function MPAPI.to_do_reset_hand(current_hand)
-	if synced() then
+	if MPAPI.in_synced_run() then
 		return pseudorandom_element(MPAPI.sorted_hand_list(current_hand), pseudoseed('to_do'))
 	end
 end

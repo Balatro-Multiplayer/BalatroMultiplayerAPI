@@ -28,6 +28,12 @@ function MPAPI.should_use_the_order()
 	return false
 end
 
+-- True when both players must get the same random results: The Order is on or the player is in
+-- a lobby. The vanilla and Steamodded sync fixes in lovely/sync_fixes.toml apply only then.
+function MPAPI.in_synced_run()
+	return (MPAPI.should_use_the_order() or MPAPI.get_current_lobby()) and true or false
+end
+
 -- Some consumers (PvP's major-league ruleset) want the culled/stable voucher
 -- queue (vouchers.lua) without the full Order treatment, so the voucher hooks
 -- additionally gate on this.

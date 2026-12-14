@@ -1,11 +1,12 @@
--- To Do List. In a lobby, with or without The Order, a new card takes one pick from G.handlist
--- order, and only cards from create_card, copy_card and add_joker draw from 'to_do'. Outside a
--- lobby, vanilla picks.
+-- To Do List. In a synced run (The Order or a lobby), a new card takes one pick from G.handlist
+-- order, and only cards from create_card, copy_card and add_joker draw from 'to_do'. Otherwise
+-- vanilla picks.
 -- Run from the MPAPI root: luajit tests/to_do_list_order_test.lua
 local order, lobby = true, true
 MPAPI = {
-	should_use_the_order = function()
-		return order
+	_internal = {},
+	is_layer_active = function(layer)
+		return layer == 'the_order' and order
 	end,
 	get_current_lobby = function()
 		return lobby and {} or nil
@@ -33,6 +34,7 @@ end
 function add_joker()
 	return MPAPI.to_do_new_hand()
 end
+dofile('api/the_order/gates.lua')
 dofile('api/the_order/poker_hands.lua')
 dofile('api/the_order/card_creation.lua')
 

@@ -1,4 +1,4 @@
--- create_card, copy_card and add_joker make real cards: in a lobby only these take a To Do List
+-- create_card, copy_card and add_joker make real cards: in a synced run only these take a To Do List
 -- pick (MPAPI.to_do_new_hand). Vanilla spends one on a copy too, though it takes the original's hand.
 local function as_real_card(make)
 	return function(...)
