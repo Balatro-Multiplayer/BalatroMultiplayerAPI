@@ -29,7 +29,9 @@ function MPAPI.should_use_the_order()
 end
 
 -- True when both players must get the same random results: The Order is on or the player is in
--- a lobby. The vanilla and Steamodded sync fixes in lovely/sync_fixes.toml apply only then.
+-- a lobby. should_use_the_order() is a ruleset's choice of RNG rules, but the vanilla and
+-- Steamodded bugs fixed in lovely/sync_fixes.toml desync players with or without The Order, so
+-- those fixes use this gate instead.
 function MPAPI.in_synced_run()
 	return (MPAPI.should_use_the_order() or MPAPI.get_current_lobby()) and true or false
 end

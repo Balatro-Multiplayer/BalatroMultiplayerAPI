@@ -13,7 +13,8 @@ end
 -- To Do List in a synced run (MPAPI.in_synced_run). A new card takes one pick from the sorted
 -- list (so Steamodded's placeholder hand can't cause a reroll), and only real cards
 -- (card_creation.lua) draw from 'to_do': vanilla's 'title' check means to skip cards that are
--- only shown, but it never fires. Outside a synced run these return nil and vanilla picks.
+-- only shown, but set_ability runs before the card has an area, so it never fires. Outside a
+-- synced run these return nil and vanilla picks.
 function MPAPI.to_do_new_hand()
 	if MPAPI.in_synced_run() then
 		return pseudorandom_element(MPAPI.sorted_hand_list(), pseudoseed(MPAPI.making_real_card and 'to_do' or 'false_to_do'))
