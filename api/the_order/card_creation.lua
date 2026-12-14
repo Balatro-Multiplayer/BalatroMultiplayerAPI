@@ -28,11 +28,15 @@ function create_card(_type, area, legendary, _rarity, skip_materialize, soulable
 	return _cc(_type, area, legendary, _rarity, skip_materialize, soulable, forced_key, key_append)
 end
 
--- A copy takes the original's hand, but vanilla still spends a To Do List pick making it.
-local _copy_card = copy_card
-function copy_card(...)
-	MPAPI.making_real_card = true
-	local c = _copy_card(...)
-	MPAPI.making_real_card = nil
-	return c
+-- Copies and a challenge's starting jokers are real cards too: vanilla spends a To Do List pick
+-- on each, even though a copy then takes the original's hand.
+local function as_real_card(make)
+	return function(...)
+		MPAPI.making_real_card = true
+		local c = make(...)
+		MPAPI.making_real_card = nil
+		return c
+	end
 end
+copy_card = as_real_card(copy_card)
+add_joker = as_real_card(add_joker)
