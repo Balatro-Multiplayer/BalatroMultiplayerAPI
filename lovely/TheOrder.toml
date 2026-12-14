@@ -185,7 +185,7 @@ target = "card.lua"
 pattern = '''self.ability.to_do_poker_hand = pseudorandom_element(_poker_hands, pseudoseed('to_do'))'''
 position = "at"
 payload = '''
-self.ability.to_do_poker_hand = pseudorandom_element(MPAPI.to_do_reset_hands(_poker_hands, self.ability.to_do_poker_hand), pseudoseed('to_do'))
+self.ability.to_do_poker_hand = MPAPI.to_do_reset_hand(self.ability.to_do_poker_hand) or pseudorandom_element(_poker_hands, pseudoseed('to_do'))
 '''
 match_indent = true
 
