@@ -27,3 +27,12 @@ function create_card(_type, area, legendary, _rarity, skip_materialize, soulable
 	end
 	return _cc(_type, area, legendary, _rarity, skip_materialize, soulable, forced_key, key_append)
 end
+
+-- A copy takes the original's hand, but vanilla still spends a To Do List pick making it.
+local _copy_card = copy_card
+function copy_card(...)
+	MPAPI.making_real_card = true
+	local c = _copy_card(...)
+	MPAPI.making_real_card = nil
+	return c
+end

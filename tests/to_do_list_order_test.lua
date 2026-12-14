@@ -1,5 +1,5 @@
 -- To Do List. In a lobby, a new card takes one pick from G.handlist order. Under The Order only
--- cards from create_card draw from 'to_do'; outside a lobby, vanilla picks.
+-- cards from create_card and copy_card draw from 'to_do'; outside a lobby, vanilla picks.
 -- Run from the MPAPI root: luajit tests/to_do_list_order_test.lua
 local order, lobby = true, true
 MPAPI = {
@@ -27,6 +27,9 @@ local card = {}
 function create_card()
 	return MPAPI.to_do_new_hand(card)
 end
+function copy_card()
+	return MPAPI.to_do_new_hand(card)
+end
 dofile('api/the_order/poker_hands.lua')
 dofile('api/the_order/card_creation.lua')
 
@@ -47,6 +50,10 @@ local first, second = create_card('Joker'), create_card('Joker')
 assert(calls.to_do == 2, 'each real card takes exactly one pick')
 assert(first ~= second, 'two real cards take different picks')
 assert(not MPAPI.making_real_card, 'create_card clears the flag')
+
+game()
+copy_card()
+assert(calls.to_do == 1 and not MPAPI.making_real_card, 'a copy spends a to_do pick, as in vanilla')
 
 game()
 MPAPI.to_do_new_hand(card)
