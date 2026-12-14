@@ -20,7 +20,7 @@ function MPAPI.to_do_new_hand(card)
 	if not synced() then
 		return
 	end
-	-- Under The Order only cards from create_card take a real pick: vanilla's 'title' check for
+	-- Under The Order only real cards (card_creation.lua) take a pick: vanilla's 'title' check for
 	-- cards that are only shown never fires. Without The Order, vanilla's key is kept.
 	local key
 	if MPAPI.should_use_the_order() then
