@@ -168,6 +168,9 @@ match_indent = true
 
 # Patch To-Do List rng to be the same for both players and on every operating system
 # (MPAPI.to_do_new_hand, MPAPI.to_do_seed_key). This is a vanilla bug!
+# Without The Order, in a lobby, only the operating-system part is fixed, as close to vanilla
+# as possible: the same hand list on every platform, and no reroll against Steamodded's
+# placeholder hand (a new card in vanilla has no previous hand). Queue and seed keys stay vanilla.
 # Orbital adjacent fix is in ui/game.lua
 [[patches]]
 [patches.pattern]
@@ -175,7 +178,11 @@ target = "card.lua"
 pattern = '''while not self.ability.to_do_poker_hand do'''
 position = "before"
 payload = '''
-if MPAPI.should_use_the_order() then self.ability.to_do_poker_hand = MPAPI.to_do_new_hand() end
+if MPAPI.should_use_the_order() then
+	self.ability.to_do_poker_hand = MPAPI.to_do_new_hand()
+elseif MPAPI.get_current_lobby() then
+	_poker_hands, old_hand = MPAPI.sorted_hand_list(), nil
+end
 '''
 match_indent = true
 
@@ -185,7 +192,7 @@ target = "card.lua"
 pattern = '''self.ability.to_do_poker_hand = pseudorandom_element(_poker_hands, pseudoseed('to_do'))'''
 position = "before"
 payload = '''
-if MPAPI.should_use_the_order() then
+if MPAPI.should_use_the_order() or MPAPI.get_current_lobby() then
 	_poker_hands = MPAPI.sorted_hand_list(self.ability.to_do_poker_hand)
 end
 '''
