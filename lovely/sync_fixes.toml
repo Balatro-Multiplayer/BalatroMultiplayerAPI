@@ -1,6 +1,5 @@
-# Vanilla and Steamodded bugs that give the two players different random results. Every patch
-# here applies only when MPAPI.in_synced_run() (api/the_order/gates.lua): The Order is on or the
-# player is in a lobby. Everywhere else the game runs as vanilla.
+# Fixes for vanilla and Steamodded bugs that give the two players different random results,
+# with or without The Order. Each applies only when MPAPI.in_synced_run(); otherwise vanilla runs.
 [manifest]
 version = "1.0.0"
 dump_lua = true

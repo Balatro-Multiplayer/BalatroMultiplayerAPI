@@ -1,5 +1,5 @@
--- create_card, copy_card and add_joker make real cards: in a synced run only these take a To Do List
--- pick (MPAPI.to_do_new_hand). Vanilla spends one on a copy too, though it takes the original's hand.
+-- Cards made for a player (shop, packs, copies, a challenge's starting jokers), not only shown.
+-- Only these draw a To Do List hand from 'to_do' (MPAPI.to_do_new_hand).
 local function as_real_card(make)
 	return function(...)
 		MPAPI.making_real_card = true
@@ -8,7 +8,7 @@ local function as_real_card(make)
 		return c
 	end
 end
-copy_card = as_real_card(copy_card)
+copy_card = as_real_card(copy_card) -- vanilla spends a pick on a copy, then copies the original's hand
 add_joker = as_real_card(add_joker) -- a challenge's starting jokers
 
 -- Credit to @MathIsFun_ for creating TheOrder, which this hook is a modified copy of.
