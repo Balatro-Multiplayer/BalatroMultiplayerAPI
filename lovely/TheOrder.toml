@@ -175,7 +175,7 @@ target = "card.lua"
 pattern = '''while not self.ability.to_do_poker_hand do'''
 position = "before"
 payload = '''
-self.ability.to_do_poker_hand = MPAPI.to_do_new_hand(self)
+self.ability.to_do_poker_hand = MPAPI.to_do_new_hand()
 '''
 match_indent = true
 

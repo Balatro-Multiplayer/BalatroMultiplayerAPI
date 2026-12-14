@@ -16,19 +16,13 @@ local function synced()
 	return MPAPI.should_use_the_order() or MPAPI.get_current_lobby()
 end
 
-function MPAPI.to_do_new_hand(card)
+function MPAPI.to_do_new_hand()
 	if not synced() then
 		return
 	end
-	-- Under The Order only real cards (card_creation.lua) take a pick: vanilla's 'title' check for
-	-- cards that are only shown never fires. Without The Order, vanilla's key is kept.
-	local key
-	if MPAPI.should_use_the_order() then
-		key = MPAPI.making_real_card and 'to_do' or 'false_to_do'
-	else
-		key = (card.area and card.area.config.type == 'title') and 'false_to_do' or 'to_do'
-	end
-	return pseudorandom_element(MPAPI.sorted_hand_list(), pseudoseed(key))
+	-- Only real cards (card_creation.lua) take a pick. Vanilla means to skip cards that are only
+	-- shown with its 'title' check, but that check never fires.
+	return pseudorandom_element(MPAPI.sorted_hand_list(), pseudoseed(MPAPI.making_real_card and 'to_do' or 'false_to_do'))
 end
 
 function MPAPI.to_do_reset_hand(current_hand)

@@ -1,5 +1,6 @@
--- To Do List. In a lobby, a new card takes one pick from G.handlist order. Under The Order only
--- cards from create_card, copy_card and add_joker draw from 'to_do'; outside a lobby, vanilla picks.
+-- To Do List. In a lobby, with or without The Order, a new card takes one pick from G.handlist
+-- order, and only cards from create_card, copy_card and add_joker draw from 'to_do'. Outside a
+-- lobby, vanilla picks.
 -- Run from the MPAPI root: luajit tests/to_do_list_order_test.lua
 local order, lobby = true, true
 MPAPI = {
@@ -23,15 +24,14 @@ end
 function pseudorandom_element(list, seed)
 	return list[math.floor(seed * #list) + 1]
 end
-local card = {}
 function create_card()
-	return MPAPI.to_do_new_hand(card)
+	return MPAPI.to_do_new_hand()
 end
 function copy_card()
-	return MPAPI.to_do_new_hand(card)
+	return MPAPI.to_do_new_hand()
 end
 function add_joker()
-	return MPAPI.to_do_new_hand(card)
+	return MPAPI.to_do_new_hand()
 end
 dofile('api/the_order/poker_hands.lua')
 dofile('api/the_order/card_creation.lua')
@@ -61,17 +61,19 @@ add_joker()
 assert(calls.to_do == 2 and not MPAPI.making_real_card, "a challenge's starting joker spends a to_do pick")
 
 game()
-MPAPI.to_do_new_hand(card)
+MPAPI.to_do_new_hand()
 assert(calls.to_do == nil and calls.false_to_do == 1, 'a card made only to be shown uses false_to_do')
 assert(create_card('Joker') == first, 'a shown card does not move the real queue')
 
 order = false
 game()
-assert(MPAPI.to_do_new_hand(card) == first, 'without The Order, a lobby picks from the same list')
-assert(calls.to_do == 1, "without The Order, a new card takes one pick from vanilla's to_do queue")
+assert(create_card('Joker') == first, 'without The Order, a lobby picks from the same list')
+assert(calls.to_do == 1, 'without The Order, a real card takes one pick')
+MPAPI.to_do_new_hand()
+assert(calls.to_do == 1 and calls.false_to_do == 1, 'without The Order, a shown card uses false_to_do')
 assert(MPAPI.to_do_reset_hand('Pair') ~= 'Pair', 'a reset in a lobby skips the current hand')
 
 lobby = false
-assert(MPAPI.to_do_new_hand(card) == nil, 'outside a lobby, vanilla picks a new hand')
+assert(MPAPI.to_do_new_hand() == nil, 'outside a lobby, vanilla picks a new hand')
 assert(MPAPI.to_do_reset_hand('Pair') == nil, 'outside a lobby, vanilla picks a reset')
 print('to_do_list_order_test: passed')
