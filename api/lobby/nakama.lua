@@ -100,6 +100,8 @@ L.apply_snapshot = function(lobby, snapshot, announce)
 	local roster = roster_from(snapshot.players)
 
 	NL().set_grace_seconds(snapshot.graceSeconds)
+	-- How long the server holds a dropped player's seat.
+	lobby.grace_seconds = tonumber(snapshot.graceSeconds) or lobby.grace_seconds
 	lobby.code = snapshot.code or lobby.code
 	lobby.max_players = snapshot.maxPlayers or lobby.max_players
 	lobby.type = snapshot.type or 'private'
@@ -286,12 +288,15 @@ local function attach(lobby, match_id, on_ready)
 	local session = MPAPI.get_nakama_session()
 	lobby.player_id = session and session.user_id or lobby.player_id
 	lobby._match_id = match_id
+	lobby.grace_seconds = 120
 	NL().join(match_id, lobby.mod_id, {
 		data = function(op, data)
 			on_data(lobby, on_ready, op, data)
 		end,
 		dropped = function()
 			MPAPI.match_log('debug', '[nakama_lobby] socket dropped, rejoining ' .. tostring(lobby.code))
+			MPAPI.chat.system_message('k_chat_you_disconnected', lobby.grace_seconds)
+			lobby:_fire(MPAPI.LobbyEvent.CONNECTION_DROPPED)
 		end,
 		-- A rejoin refused only because the launcher verdict lapsed while the
 		-- socket was down (it lasts 6 minutes and is renewed over the socket):
@@ -317,6 +322,8 @@ local function attach(lobby, match_id, on_ready)
 			-- case where that snapshot came before the socket counted as up.
 			L.resend_log_events(lobby)
 			MPAPI.match_log('debug', '[nakama_lobby] rejoined ' .. tostring(lobby.code))
+			MPAPI.chat.system_message('k_chat_you_reconnected')
+			lobby:_fire(MPAPI.LobbyEvent.CONNECTION_RESTORED)
 			-- The new session starts as "not catching up" on the server.
 			if lobby._catching_up then
 				lobby:set_catching_up(true)

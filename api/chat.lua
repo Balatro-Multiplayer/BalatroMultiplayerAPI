@@ -80,6 +80,11 @@ function MPAPI.chat.addMessage(str, colour)
 	end
 end
 
+-- A system line in the chat log, from a localization key and its values.
+function MPAPI.chat.system_message(key, ...)
+	MPAPI.chat.addMessage(localize(key):format(...), COLOUR_SYSTEM)
+end
+
 -----------------------------
 -- SHARED HELPERS
 -----------------------------
