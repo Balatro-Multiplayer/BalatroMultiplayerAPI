@@ -69,6 +69,10 @@ return {
 			k_chat_ready = '[MultiplayerAPI] Chat ready. Press %s to open',
 			k_chat_say_usage = '[MultiplayerAPI] Usage: /say <message>',
 			k_chat_unknown_command = 'Unknown command',
+			k_chat_player_disconnected = '%s disconnected - starting %d second reconnect timer',
+			k_chat_player_reconnected = '%s reconnected',
+			k_chat_you_disconnected = 'You disconnected - starting %d second reconnect timer',
+			k_chat_you_reconnected = 'You reconnected',
 			-- Account overlay tab strip
 			k_account_tab_account = 'Account',
 			k_account_tab_chat = 'Chat',

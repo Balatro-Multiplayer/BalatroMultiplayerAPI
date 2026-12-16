@@ -188,7 +188,7 @@ lobby:contest(opponent_id, cb)                     -- any player of a matchmade 
 lobby:abandon_game()  lobby:restart_game()
 ```
 
-Useful events: `player_joined`, `player_left`, `player_disconnected`, `player_reconnected`, `host_changed`, `metadata_changed`, `player_ready_changed`, `game_started`, `game_ended`, `server_restarting`, `lobby_closed`, `error`, `disconnected`.
+Useful events: `player_joined`, `player_left`, `player_disconnected`, `player_reconnected`, `host_changed`, `metadata_changed`, `player_ready_changed`, `game_started`, `game_ended`, `server_restarting`, `connection_dropped`, `connection_restored`, `lobby_closed`, `error`, `disconnected`.
 
 ### Actions
 
