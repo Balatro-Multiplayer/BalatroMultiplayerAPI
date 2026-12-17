@@ -16,6 +16,8 @@ local M = {}
 local HANDSHAKE_RETRIES = 50
 local HANDSHAKE_RETRY_DELAY = 0.1
 local READ_CHUNK = 16384
+-- Leaves time to answer a Ranked integrity check after one dead address.
+local CONNECT_FALLBACK_TIMEOUT = 3
 
 ----------------------------------------------------------------------
 -- Streams
@@ -183,24 +185,15 @@ function M.ipv4_literal(host)
 	return nil
 end
 
--- Opens a stream to host:port, TLS when use_tls. timeout (seconds) bounds
--- the connect and every later blocking send.
-function M.open(host, port, use_tls, timeout)
-	local ip, dns_err = M.ipv4_literal(host), nil
-	if not ip then
-		ip, dns_err = socket.dns.toip(host)
-	end
-	if not ip then
-		return nil, 'DNS: ' .. tostring(dns_err)
-	end
-
+local function open_address(ip, host, port, use_tls, connect_timeout, timeout)
 	local sock = socket.tcp()
-	sock:settimeout(timeout)
+	sock:settimeout(connect_timeout)
 	local ok, err = sock:connect(ip, port)
 	if not ok then
 		sock:close()
 		return nil, 'connect: ' .. tostring(err)
 	end
+	sock:settimeout(timeout)
 	sock:setoption('tcp-nodelay', true)
 
 	if not use_tls then
@@ -212,6 +205,42 @@ function M.open(host, port, use_tls, timeout)
 		return nil, tls_err
 	end
 	return stream
+end
+
+-- host -> the address that last worked, tried first next time.
+local last_good_ip = {}
+
+-- Opens a stream to host:port, TLS when use_tls. timeout (seconds) bounds
+-- each connect and every later blocking send. Every resolved address is tried:
+-- Cloudflare shares each one with unrelated websites, so a provider blocking
+-- one of those sites can cut off that address while the others still work.
+function M.open(host, port, use_tls, timeout)
+	local ips = { M.ipv4_literal(host) }
+	if #ips == 0 then
+		local ip, resolved = socket.dns.toip(host)
+		if not ip then
+			return nil, 'DNS: ' .. tostring(resolved)
+		end
+		ips = resolved.ip
+	end
+
+	for i, ip in ipairs(ips) do
+		if ip == last_good_ip[host] then
+			table.insert(ips, 1, table.remove(ips, i))
+			break
+		end
+	end
+
+	local stream, err
+	for i, ip in ipairs(ips) do
+		local connect_timeout = i < #ips and math.min(timeout, CONNECT_FALLBACK_TIMEOUT) or timeout
+		stream, err = open_address(ip, host, port, use_tls, connect_timeout, timeout)
+		if stream then
+			last_good_ip[host] = ip
+			return stream
+		end
+	end
+	return nil, err
 end
 
 ----------------------------------------------------------------------
