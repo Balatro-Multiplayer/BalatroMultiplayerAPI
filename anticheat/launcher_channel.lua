@@ -94,12 +94,8 @@ A._internal.supervision_lost_callbacks = A._internal.supervision_lost_callbacks 
 A._internal.challenge_answered_callbacks = A._internal.challenge_answered_callbacks or {}
 -- Challenges relayed via A.answer_challenge() before this channel's own
 -- handshake with the launcher has finished yet - flushed once the
--- 'authenticated' event lands (see A.update() below). In practice this list
--- holds at most one entry (the server only ever keeps one challenge
--- outstanding per player at a time - see launcher-integrity.service.ts's
--- issueChallenge), but it's a list rather than a single slot so a challenge
--- that's reissued (e.g. the first one timed out server-side) before the
--- handshake finishes doesn't get dropped.
+-- 'authenticated' event lands (see A.update() below). Keep each challenge
+-- ID: readiness and session checks can overlap.
 A._internal.pending_challenges = A._internal.pending_challenges or {}
 
 -- See this file's header comment on why these are forward-declared here
