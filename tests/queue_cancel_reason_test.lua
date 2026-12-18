@@ -7,7 +7,7 @@ local function check(c, m) checks = checks + 1; assert(c, m) end
 
 local handlers = {}
 MPAPI = { _internal = {}, matchmaking = {}, networking = { nakama_notify = {
-	Code = { BANNED = 1, QUEUE_CANCELLED = 103 },
+	Code = { BANNED = 1, QUEUE_CANCELLED = 103, STANDING_CHANGED = 108 },
 	on = function(code, fn) handlers[code] = fn end,
 }, nakama_lobby = { unqueue = function() end } },
 	sendDebugMessage = function() end }
@@ -17,6 +17,7 @@ dofile('domain/standing.lua')
 dofile('domain/result.lua')
 dofile('api/matchmaking/state.lua')
 dofile('api/matchmaking/dispatch.lua')
+dofile('api/connection/standing.lua')
 dofile('api/connection/moderation.lua')
 local mm = MPAPI._internal.mm
 local K = MPAPI.ErrorKind
@@ -72,39 +73,20 @@ mm.handles = { casual }
 handlers[103]({ reason = 'verification_timeout', requeue = false })
 check(#mm.handles == 1, 'casual handle untouched')
 
--- localization key exists for the body the overlay picks
-local loc = dofile('localization/en-us.lua')
-local function text_of(key)
-	local found
-	local function walk(t) for k, v in pairs(t) do if k == key then found = v elseif type(v) == 'table' then walk(v) end end end
-	walk(loc)
-	return found
-end
-local found = text_of('k_ranked_verification_timeout_body')
-check(type(found) == 'string' and #found > 0, 'timeout body text is localized')
-check(found:lower():find('restart your game', 1, true), 'the timeout notice tells the player to restart their game')
+local text = dofile('localization/en-us.lua').misc.dictionary
+function localize(key) return text[key] end
+check(text.k_ranked_verification_timeout_body:find('Restart your game', 1, true), 'timeout says to restart')
+check(text.k_queue_refused_hint_integrity_required:find('Restart your game', 1, true), 'integrity refusal says to restart')
 
--- A queued ranked ticket cancelled because the launcher verdict was lost (the server's
--- integrity_required refusal) ends the handle and shows the standing refusal, whose hint
--- says to restart the game.
-MPAPI.standing_refusal_error = function(refusal) return MPAPI.make_error(K.INTEGRITY_REQUIRED, refusal.code) end
 local refusals = {}
 MPAPI.show_standing_refusal = function(refusal) refusals[#refusals + 1] = refusal end
-local gone = new_handle()
-mm.handles = { gone }
-shown, refusals = {}, {}
-handlers[103]({
-	modId = 'MultiplayerPvP',
-	mode = 'pvp_ranked_balanced',
-	code = 'integrity_required',
-	reason = 'Launcher integrity verification required for ranked matchmaking',
-	requeue = false,
-})
-check(#gone.fired == 1 and gone.fired[1].ev == 'error', 'an integrity_required cancel ends the handle with one error')
-check(#mm.handles == 0, 'an integrity_required cancel removes the handle')
-check(#refusals == 1 and refusals[1].code == MPAPI.QueueRefusalCode.INTEGRITY_REQUIRED, 'the player is shown the integrity refusal')
-check(#shown == 0, 'and not the timeout notice')
-local hint = text_of('k_queue_refused_hint_integrity_required')
-check(type(hint) == 'string' and hint:lower():find('restart your game', 1, true), 'the integrity refusal tells the player to restart their game')
+local queued, matched = new_handle(), new_handle()
+matched.match_id = 'playing'
+casual.game_mode = 'pvp_ranked_balanced'
+mm.handles = { casual, matched, queued }
+handlers[103]({ modId = queued.mod_id, mode = casual.game_mode, code = 'integrity_required', requeue = false })
+check(#queued.fired == 1 and queued.fired[1].err.kind == K.INTEGRITY_REQUIRED, 'ranked handle gets the server refusal')
+check(#mm.handles == 2 and #matched.fired == 0, 'casual and matched handles are untouched')
+check(#refusals == 1 and refusals[1].code == 'integrity_required' and #shown == 0, 'only the integrity notice is shown')
 
 print(('ok   %d checks'):format(checks))
