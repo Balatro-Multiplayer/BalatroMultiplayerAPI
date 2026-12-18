@@ -6,8 +6,8 @@
       uuid, http, socket_create, socket_connect, socket_disconnect, socket_send
 
     Network I/O runs on love.threads:
-      - networking/nakama_http_thread.lua: one shared thread, one attempt per
-        request.
+      - networking/nakama_http_thread.lua: separate workers for verification
+        and ordinary requests, one attempt per request.
       - networking/nakama_ws_thread.lua: one thread per connected socket
         (RFC 6455 client in networking/websocket.lua).
 
@@ -32,8 +32,7 @@ local M = {}
 
 local SEP = '\1'
 
-local http_worker = nil -- { thread, tx, rx }
-local pending_http = {} -- request id -> on_response(status, body)
+local http_workers = {}
 local next_request_id = 0
 local timers = {} -- { at, fn }, fired by update()
 local socket_workers = {} -- { socket, worker } per connect, until its thread is done
@@ -108,18 +107,29 @@ end
 -- HTTP
 ----------------------------------------------------------------------
 
+-- Challenge answers have a server deadline. Session refresh can block
+-- them too: with_session waits for it before dispatching any RPC.
+local verification_paths = {
+	['/v2/account/session/refresh'] = true,
+	['/v2/rpc/launcher_session_start'] = true,
+	['/v2/rpc/launcher_challenge_answer'] = true,
+}
+
 local function send_http(url, method, headers, post_data, options, on_response)
-	if not http_worker then
-		http_worker = start_thread('nakama_http_thread.lua')
+	local worker = http_workers[options.lane]
+	if not worker then
+		worker = start_thread('nakama_http_thread.lua')
+		worker.pending = {}
+		http_workers[options.lane] = worker
 	end
 	next_request_id = next_request_id + 1
-	pending_http[next_request_id] = on_response
+	worker.pending[next_request_id] = on_response
 
 	local header_lines = {}
 	for name, value in pairs(headers) do
 		header_lines[#header_lines + 1] = name .. ': ' .. value
 	end
-	http_worker.tx:push({
+	worker.tx:push({
 		id = next_request_id,
 		method = method,
 		url = url,
@@ -204,6 +214,7 @@ function M.http(config, url_path, query_params, method, post_data, retry_policy,
 
 	local options = {
 		timeout = config.timeout,
+		lane = verification_paths[url_path] and 'verification' or 'default',
 	}
 
 	log('HTTP', method, url)
@@ -278,31 +289,30 @@ end
 -- Pump
 ----------------------------------------------------------------------
 
-local function fail_pending_http(reason)
+local function fail_pending_http(lane, worker, reason)
 	log('HTTP thread failed: ' .. tostring(reason))
-	local callbacks = pending_http
-	pending_http = {}
-	http_worker = nil
-	for _, on_response in pairs(callbacks) do
+	http_workers[lane] = nil
+	for _, on_response in pairs(worker.pending) do
 		on_response(0, '')
 	end
 end
 
-local function update_http()
-	if not http_worker then
+local function update_http(lane)
+	local worker = http_workers[lane]
+	if not worker then
 		return
 	end
 	while true do
-		local reply = http_worker.rx:pop()
+		local reply = worker.rx:pop()
 		if not reply then
 			break
 		end
 		if reply.fatal then
-			fail_pending_http(reply.fatal)
+			fail_pending_http(lane, worker, reply.fatal)
 			return
 		end
-		local on_response = pending_http[reply.id]
-		pending_http[reply.id] = nil
+		local on_response = worker.pending[reply.id]
+		worker.pending[reply.id] = nil
 		if on_response then
 			if reply.error then
 				log('HTTP error: ' .. reply.error)
@@ -312,9 +322,9 @@ local function update_http()
 			end
 		end
 	end
-	local err = http_worker.thread:getError()
+	local err = worker.thread:getError()
 	if err then
-		fail_pending_http(err)
+		fail_pending_http(lane, worker, err)
 	end
 end
 
@@ -406,7 +416,8 @@ end
 
 --- Deliver responses, socket events and due retries. Call every frame.
 function M.update()
-	update_http()
+	update_http('verification')
+	update_http('default')
 	update_timers()
 	update_sockets()
 end
@@ -420,11 +431,10 @@ function M.shutdown()
 		end
 	end
 	socket_workers = {}
-	if http_worker then
-		http_worker.tx:push('shutdown')
-		http_worker = nil
+	for _, worker in pairs(http_workers) do
+		worker.tx:push('shutdown')
 	end
-	pending_http = {}
+	http_workers = {}
 	timers = {}
 end
 

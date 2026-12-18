@@ -1,7 +1,4 @@
--- Contract test: a socket worker that ends (a thread error, a disconnect, a
--- failed connect) always reaches the caller. Before 'connected' the connect
--- callback hears it; after, on_disconnect gets the reason and every request
--- still waiting for a reply gets a socket_closed error. Run from the MPAPI
+-- Contract tests for worker isolation and loss. Run from the MPAPI
 -- repository root: luajit tests/socket_worker_loss_test.lua
 local checks = 0
 local function check(condition, message)
@@ -28,7 +25,9 @@ love = {
 	thread = {
 		newThread = function()
 			last_thread = {
-				start = function() end,
+				start = function(self, tx, rx)
+					self.tx, self.rx = tx, rx
+				end,
 				getError = function(self)
 					return self.error
 				end,
@@ -44,7 +43,11 @@ love = {
 		end,
 	},
 }
-NFS = { read = function() return '' end }
+NFS = {
+	read = function()
+		return ''
+	end,
+}
 MPAPI = {
 	path = '',
 	load_mpapi_file = function()
@@ -57,6 +60,44 @@ MPAPI = {
 }
 
 local engine = dofile('lib/nakama/engine/love.lua')
+
+-- Leave an unrelated RPC stalled. Verification must finish without waiting
+-- for it and a failed worker must only fail its own callbacks.
+local client = require('nakama.nakama').create_client({ host = 'h', port = 1, engine = engine })
+local ordinary, answer, start
+client.rpc_func('leaderboard', '{}', nil, function(r)
+	ordinary = r
+end)
+local slow = last_thread
+client.rpc_func('launcher_challenge_answer', '{}', nil, function(r)
+	answer = r
+end)
+local fast = last_thread
+check(slow ~= fast, 'a challenge answer has its own worker')
+fast.tx:pop() -- setup
+fast.tx:pop() -- module sources
+local request = fast.tx:pop()
+fast.rx:push({ id = request.id, status = 200, body = '{"payload":"{}"}' })
+engine.update()
+check(answer and answer.payload == '{}' and not ordinary, 'the answer completes first')
+
+client.rpc_func('launcher_session_start', '{}', nil, function(r)
+	start = r
+end)
+check(last_thread == fast, 'session start uses the verification worker')
+slow.error = 'boom'
+engine.update()
+check(ordinary and ordinary.error and not start, 'ordinary worker loss leaves verification pending')
+fast.rx:push({ id = fast.tx:pop().id, status = 200, body = '{"payload":"{}"}' })
+engine.update()
+check(start and not start.error, 'verification still completes')
+client.session_refresh('token', nil, function()
+	error('shutdown must drop pending callbacks')
+end)
+check(last_thread == fast, 'a required token refresh cannot queue behind ordinary RPCs')
+fast.tx:pop()
+engine.shutdown()
+check(fast.tx:pop() == 'shutdown', 'shutdown stops the verification worker')
 
 local function new_socket()
 	local s = engine.socket_create({ host = 'h', port = 1, bearer_token = 't' }, function() end)
