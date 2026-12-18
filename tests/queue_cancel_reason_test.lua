@@ -7,7 +7,7 @@ local function check(c, m) checks = checks + 1; assert(c, m) end
 
 local handlers = {}
 MPAPI = { _internal = {}, matchmaking = {}, networking = { nakama_notify = {
-	Code = { BANNED = 1, QUEUE_CANCELLED = 103 },
+	Code = { BANNED = 1, QUEUE_CANCELLED = 103, STANDING_CHANGED = 108 },
 	on = function(code, fn) handlers[code] = fn end,
 }, nakama_lobby = { unqueue = function() end } },
 	sendDebugMessage = function() end }
@@ -17,6 +17,7 @@ dofile('domain/standing.lua')
 dofile('domain/result.lua')
 dofile('api/matchmaking/state.lua')
 dofile('api/matchmaking/dispatch.lua')
+dofile('api/connection/standing.lua')
 dofile('api/connection/moderation.lua')
 local mm = MPAPI._internal.mm
 local K = MPAPI.ErrorKind
@@ -72,11 +73,20 @@ mm.handles = { casual }
 handlers[103]({ reason = 'verification_timeout', requeue = false })
 check(#mm.handles == 1, 'casual handle untouched')
 
--- localization key exists for the body the overlay picks
-local loc = dofile('localization/en-us.lua')
-local found
-local function walk(t) for k, v in pairs(t) do if k == 'k_ranked_verification_timeout_body' then found = v elseif type(v) == 'table' then walk(v) end end end
-walk(loc)
-check(type(found) == 'string' and #found > 0, 'timeout body text is localized')
+local text = dofile('localization/en-us.lua').misc.dictionary
+function localize(key) return text[key] end
+check(text.k_ranked_verification_timeout_body:find('Restart your game', 1, true), 'timeout says to restart')
+check(text.k_queue_refused_hint_integrity_required:find('Restart your game', 1, true), 'integrity refusal says to restart')
+
+local refusals = {}
+MPAPI.show_standing_refusal = function(refusal) refusals[#refusals + 1] = refusal end
+local queued, matched = new_handle(), new_handle()
+matched.match_id = 'playing'
+casual.game_mode = 'pvp_ranked_balanced'
+mm.handles = { casual, matched, queued }
+handlers[103]({ modId = queued.mod_id, mode = casual.game_mode, code = 'integrity_required', requeue = false })
+check(#queued.fired == 1 and queued.fired[1].err.kind == K.INTEGRITY_REQUIRED, 'ranked handle gets the server refusal')
+check(#mm.handles == 2 and #matched.fired == 0, 'casual and matched handles are untouched')
+check(#refusals == 1 and refusals[1].code == 'integrity_required' and #shown == 0, 'only the integrity notice is shown')
 
 print(('ok   %d checks'):format(checks))

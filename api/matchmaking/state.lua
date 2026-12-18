@@ -13,10 +13,10 @@ mm.handles = mm.handles or {} -- active queue handles
 -- board name (the ticket's mode, a 'ranked:' key prefix dropped), so a ranked
 -- handle, whose game_mode keeps the prefix, is found by either spelling. An
 -- exact match wins over a prefixed one.
-function mm.find_handle_by_mode(mod_id, game_mode)
+function mm.find_handle_by_mode(mod_id, game_mode, ranked_only)
 	local prefixed
 	for _, h in ipairs(mm.handles) do
-		if h.mod_id == mod_id then
+		if h.mod_id == mod_id and not h.match_id and (not ranked_only or h._nakama_ranked) then
 			if h.game_mode == game_mode then
 				return h
 			end
