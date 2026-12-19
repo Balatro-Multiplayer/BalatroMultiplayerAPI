@@ -26,3 +26,11 @@ function MPAPI.to_do_reset_hand(current_hand)
 		return pseudorandom_element(MPAPI.sorted_hand_list(current_hand), pseudoseed('to_do'))
 	end
 end
+
+-- Orbital tag's hand in a synced run; nil means vanilla picks. The same 'orbital' pick as
+-- vanilla, from the sorted list. Mods with their own blind choice screen (PvP) call this too.
+function MPAPI.orbital_hand()
+	if MPAPI.in_synced_run() then
+		return pseudorandom_element(MPAPI.sorted_hand_list(), pseudoseed('orbital'))
+	end
+end
