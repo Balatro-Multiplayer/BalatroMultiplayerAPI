@@ -84,6 +84,11 @@ MPAPI.mods_not_allowed_overlay = MPAPI.ui_element(create_UIBox_mods_not_allowed_
 -- QUEUE_CANCELLED push.
 function MPAPI.show_standing_refusal(refusal)
 	_state.refusal = { code = refusal.code, mods = refusal.mods or {} }
+	-- After a failed launcher check the server sends no new challenge by itself.
+	local A = MPAPI.anticheat
+	if refusal.code == Refusal.INTEGRITY_REQUIRED and A and A.active and not A.bypassed and not A.challenge_pending() and MPAPI.is_connected() then
+		MPAPI._internal.conn.connection:start_launcher_verification()
+	end
 	MPAPI.mods_not_allowed_overlay:as_overlay()
 end
 
