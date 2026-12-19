@@ -18,6 +18,20 @@ else
 end'''
 match_indent = true
 
+# Steamodded 26.x picks bosses in SMODS.get_new_blind, so the patch above never runs there.
+# 26.829.0 and 26.901.0 also built the pool in table order, which differs per launch, hence the sort.
+[[patches]]
+[patches.pattern]
+target = '''=[SMODS _ "src/game_objects/blind.lua"]'''
+pattern = "ret_boss = pseudorandom_element(SMODS.create_blind_pool(blind_type), pseudoseed(blind_type or 'boss'))"
+position = "at"
+payload = '''local _pool = SMODS.create_blind_pool(blind_type)
+table.sort(_pool)
+local _seed = blind_type or 'boss'
+if _seed == 'boss' and MPAPI.should_use_the_order() then _seed = _seed .. G.GAME.round_resets.ante end
+ret_boss = pseudorandom_element(_pool, pseudoseed(_seed))'''
+match_indent = true
+
 # Adds an asterisk to the front of the seed
 # This isn't required for the mod to function, but it makes it easier to identify that seeds vary from vanilla
 [[patches]]
