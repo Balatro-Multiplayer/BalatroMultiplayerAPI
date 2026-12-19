@@ -28,6 +28,11 @@ function MPAPI.should_use_the_order()
 	return false
 end
 
+-- Gate for fixes to bugs that desync two players with or without The Order.
+function MPAPI.in_synced_run()
+	return MPAPI.should_use_the_order() or MPAPI.get_current_lobby() ~= nil
+end
+
 -- Some consumers (PvP's major-league ruleset) want the culled/stable voucher
 -- queue (vouchers.lua) without the full Order treatment, so the voucher hooks
 -- additionally gate on this.

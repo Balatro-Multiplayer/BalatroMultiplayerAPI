@@ -169,14 +169,16 @@ match_indent = true
 # Patch To-Do List rng to be the same on different operating systems
 # This is a vanilla bug!
 # Orbital adjacent fix is in ui/game.lua
+# A new card takes one pick, so Steamodded's placeholder hand can't force a reroll; shown-only cards
+# use 'false_to_do', as vanilla's 'title' check never fires (set_ability runs before the card has an area).
 [[patches]]
 [patches.pattern]
 target = "card.lua"
 pattern = '''while not self.ability.to_do_poker_hand do'''
 position = "before"
 payload = '''
-if MPAPI.should_use_the_order() then
-	_poker_hands = MPAPI.sorted_hand_list(self.ability.to_do_poker_hand)
+if MPAPI.in_synced_run() then
+	self.ability.to_do_poker_hand = pseudorandom_element(MPAPI.sorted_hand_list(), pseudoseed(MPAPI.making_real_card and 'to_do' or 'false_to_do'))
 end
 '''
 match_indent = true
@@ -187,7 +189,7 @@ target = "card.lua"
 pattern = '''self.ability.to_do_poker_hand = pseudorandom_element(_poker_hands, pseudoseed('to_do'))'''
 position = "before"
 payload = '''
-if MPAPI.should_use_the_order() then
+if MPAPI.in_synced_run() then
 	_poker_hands = MPAPI.sorted_hand_list(self.ability.to_do_poker_hand)
 end
 '''
