@@ -180,6 +180,8 @@ function A.answer_challenge(challenge_id, kind, nonce, player_id)
 		return
 	end
 
+	A.challenge_received_at = love.timer.getTime()
+
 	if A.launcher_connected then
 		MPAPI.sendDebugMessage(
 			'[integrity] challenge ' .. tostring(challenge_id) .. ' (kind=' .. tostring(kind) .. ') passed to launcher thread'
@@ -427,9 +429,16 @@ MPAPI.update = function()
 	MPAPI_update_ref()
 end
 
+-- Whether the server may still accept an answer to the last challenge it
+-- sent. Asking for a new one meanwhile makes it throw that one away.
+function A.challenge_pending()
+	return A.challenge_received_at ~= nil and love.timer.getTime() - A.challenge_received_at < A.gate.window
+end
+
 -- Called when the player chooses "keep waiting": make the server issue a fresh
--- login challenge. The loopback side needs nothing - its thread already
--- retries on its own - but a thread that died outright is started again.
+-- login challenge, unless one is still pending. The loopback side needs
+-- nothing - its thread already retries on its own - but a thread that died
+-- outright is started again.
 local function begin_fresh_attempt()
 	if not thread and not A.bypassed then
 		start_thread()
@@ -441,7 +450,9 @@ local function begin_fresh_attempt()
 	local state = MPAPI.connection_state and MPAPI.connection_state.state
 	if state == MPAPI.ConnectionState.CONNECTED then
 		-- Logged in but never verified: log in again to get a new challenge.
-		MPAPI.reconnect()
+		if not A.challenge_pending() then
+			MPAPI.reconnect()
+		end
 	elseif state == MPAPI.ConnectionState.DISCONNECTED then
 		MPAPI.connect(C.last_opts or {})
 	end
