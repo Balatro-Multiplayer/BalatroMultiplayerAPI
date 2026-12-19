@@ -1,19 +1,28 @@
--- Visible poker hands in hand order, without current_hand. A pick from this list does not
--- depend on pairs() order, so both players get the same hand.
+-- Visible poker hands in hand order, without current_hand. Unlike pairs() over G.GAME.hands,
+-- G.handlist has the same order on every platform, so both players get the same hand.
 function MPAPI.sorted_hand_list(current_hand)
-	if not current_hand then current_hand = 'NULL' end
-	local _poker_hands = {}
-	local done = false
-	local order = 1
-	while not done do
-		done = true
-		for k, v in pairs(G.GAME.hands) do
-			if v.order == order then
-				order = order + 1
-				done = false
-				if v.visible and k ~= current_hand then _poker_hands[#_poker_hands + 1] = k end
-			end
+	local hands = {}
+	for _, hand in ipairs(G.handlist) do
+		if hand ~= current_hand and SMODS.is_poker_hand_visible(hand) then
+			hands[#hands + 1] = hand
 		end
 	end
-	return _poker_hands
+	return hands
+end
+
+-- Hand for a new To Do List in a synced run; nil means vanilla picks. One pick, so Steamodded's
+-- placeholder hand can't cause a reroll. Cards only shown (collection, Lobby Info) draw from
+-- 'false_to_do', as vanilla's 'title' check intends; that check never fires, because
+-- set_ability runs before the card has an area.
+function MPAPI.to_do_new_hand()
+	if MPAPI.in_synced_run() then
+		return pseudorandom_element(MPAPI.sorted_hand_list(), pseudoseed(MPAPI.making_real_card and 'to_do' or 'false_to_do'))
+	end
+end
+
+-- End-of-round hand in a synced run, never the current one; nil means vanilla picks.
+function MPAPI.to_do_reset_hand(current_hand)
+	if MPAPI.in_synced_run() then
+		return pseudorandom_element(MPAPI.sorted_hand_list(current_hand), pseudoseed('to_do'))
+	end
 end
