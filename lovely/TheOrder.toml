@@ -5,6 +5,17 @@ dump_lua = true
 priority = 0
 
 # Patches boss generation to be ante-based
+# The full list is saved before vanilla drops the bosses used more often than the rest.
+[[patches]]
+[patches.pattern]
+target = "functions/common_events.lua"
+pattern = "local min_use = 100"
+position = "before"
+payload = '''local _order_all = {}
+for k in pairs(eligible_bosses) do _order_all[#_order_all + 1] = k end
+table.sort(_order_all)'''
+match_indent = true
+
 [[patches]]
 [patches.pattern]
 target = "functions/common_events.lua"
@@ -12,14 +23,15 @@ pattern = "local _, boss = pseudorandom_element(eligible_bosses, pseudoseed('bos
 position = "at"
 payload = '''local boss = nil
 if MPAPI.should_use_the_order() then
-	_, boss = pseudorandom_element(eligible_bosses, pseudoseed('boss'..G.GAME.round_resets.ante))
+	boss = MPAPI.order_boss(_order_all, eligible_bosses)
 else
 	_, boss = pseudorandom_element(eligible_bosses, pseudoseed('boss'))
 end'''
 match_indent = true
 
-# Steamodded 26.x picks bosses in SMODS.get_new_blind, so the patch above never runs there.
-# 26.829.0 and 26.901.0 also built the pool in table order, which differs per launch, hence the sort.
+# Steamodded 26.x picks bosses in SMODS.get_new_blind, so the patches above never run there.
+# 26.829.0 and 26.901.0 also built the pool in table order, which differs per launch, hence the sorts.
+# The boss on show is put back into the full list, as vanilla keeps it there.
 [[patches]]
 [patches.pattern]
 target = '''=[SMODS _ "src/game_objects/blind.lua"]'''
@@ -27,9 +39,19 @@ pattern = "ret_boss = pseudorandom_element(SMODS.create_blind_pool(blind_type), 
 position = "at"
 payload = '''local _pool = SMODS.create_blind_pool(blind_type)
 table.sort(_pool)
-local _seed = blind_type or 'boss'
-if _seed == 'boss' and MPAPI.should_use_the_order() then _seed = _seed .. G.GAME.round_resets.ante end
-ret_boss = pseudorandom_element(_pool, pseudoseed(_seed))'''
+if (blind_type or 'boss') == 'boss' and MPAPI.should_use_the_order() then
+	local _choices = G.GAME.round_resets.blind_choices
+	local _shown = _choices.Boss
+	_choices.Boss = nil
+	local _all = SMODS.create_blind_pool('boss', true)
+	_choices.Boss = _shown
+	table.sort(_all)
+	local _allowed = {}
+	for _, k in ipairs(_pool) do _allowed[k] = true end
+	ret_boss = MPAPI.order_boss(_all, _allowed)
+else
+	ret_boss = pseudorandom_element(_pool, pseudoseed(blind_type or 'boss'))
+end'''
 match_indent = true
 
 # Adds an asterisk to the front of the seed
