@@ -28,11 +28,9 @@ function MPAPI.should_use_the_order()
 	return false
 end
 
--- For fixes to vanilla and Steamodded bugs that desync two players (lovely/sync_fixes.toml).
--- Those bugs hit with or without The Order, so the fixes can't use should_use_the_order(),
--- which is a ruleset's choice of RNG rules.
+-- Gate for fixes to bugs that desync two players with or without The Order.
 function MPAPI.in_synced_run()
-	return (MPAPI.should_use_the_order() or MPAPI.get_current_lobby()) and true or false
+	return MPAPI.should_use_the_order() or MPAPI.get_current_lobby() ~= nil
 end
 
 -- Some consumers (PvP's major-league ruleset) want the culled/stable voucher

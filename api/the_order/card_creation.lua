@@ -1,5 +1,4 @@
--- Cards made for a player (shop, packs, copies, a challenge's starting jokers), not only shown.
--- Only these draw a To Do List hand from 'to_do' (MPAPI.to_do_new_hand).
+-- Marks cards made for a player rather than only shown; only these draw a To Do List hand from 'to_do'.
 local function as_real_card(make)
 	return function(...)
 		MPAPI.making_real_card = true
@@ -8,7 +7,7 @@ local function as_real_card(make)
 		return c
 	end
 end
-copy_card = as_real_card(copy_card) -- vanilla spends a pick on a copy, then copies the original's hand
+copy_card = as_real_card(copy_card) -- vanilla spends a pick on a copy before copying the original's hand
 add_joker = as_real_card(add_joker) -- a challenge's starting jokers
 
 -- Credit to @MathIsFun_ for creating TheOrder, which this hook is a modified copy of.
