@@ -25,3 +25,22 @@ payload = '''
 self.ability.to_do_poker_hand = MPAPI.to_do_reset_hand(self.ability.to_do_poker_hand) or pseudorandom_element(_poker_hands, pseudoseed('to_do'))
 '''
 match_indent = true
+
+# Vanilla blind selection. PvP calls the same helper from its own screen.
+[[patches]]
+[patches.pattern]
+target = "functions/UI_definitions.lua"
+pattern = "G.GAME.orbital_choices[G.GAME.round_resets.ante][type] = pseudorandom_element(_poker_hands, pseudoseed('orbital'))"
+position = "at"
+payload = "G.GAME.orbital_choices[G.GAME.round_resets.ante][type] = MPAPI.orbital_hand() or pseudorandom_element(_poker_hands, pseudoseed('orbital'))"
+match_indent = true
+
+# The same pick in Steamodded's fallback, for an Orbital tag made outside the blind choice screen
+# (a tag copied or created by a card): Steamodded's tag.toml patch adds this line.
+[[patches]]
+[patches.pattern]
+target = "tag.lua"
+pattern = "self.ability.orbital_hand = pseudorandom_element(_poker_hands, pseudoseed('orbital'))"
+position = "at"
+payload = "self.ability.orbital_hand = MPAPI.orbital_hand() or pseudorandom_element(_poker_hands, pseudoseed('orbital'))"
+match_indent = true

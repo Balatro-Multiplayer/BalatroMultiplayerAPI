@@ -1,4 +1,4 @@
--- Check which random queues To Do List advances, with and without The Order.
+-- Check which random queues To Do List and Orbital advance, with and without The Order.
 -- luajit tests/to_do_list_sync_test.lua
 local checks = 0
 local function check(condition, message)
@@ -106,9 +106,17 @@ create_card(true)
 check(calls.to_do == 2 and not calls.false_to_do, 'nested cards both take real picks')
 check(not MPAPI.making_real_card, 'outer card restores the flag')
 
--- Ordinary single-player leaves both picks to the game.
+-- Local lobbies have no lobby code. Playback must still match live play.
+for _, settings in ipairs({ { false, true }, { true, true }, { true, false } }) do
+	new_run(settings[1], settings[2])
+	check(MPAPI.orbital_hand() == 'Four of a Kind', 'Orbital uses visible hand order')
+	check(calls.orbital == 1 and not calls.to_do, 'one Orbital roll, no To Do List roll')
+end
+
+-- Ordinary single-player leaves all three picks to the game.
 new_run(false, false)
 check(MPAPI.to_do_new_hand() == nil and MPAPI.to_do_reset_hand('Pair') == nil, 'vanilla To Do List fallback')
+check(MPAPI.orbital_hand() == nil, 'vanilla Orbital fallback')
 check(next(calls) == nil, 'no picks in ordinary single-player')
 
 print(('ok   %d checks'):format(checks))

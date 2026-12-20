@@ -26,3 +26,8 @@ end
 function MPAPI.to_do_reset_hand(current_hand)
 	return pick_hand('to_do', current_hand)
 end
+
+-- Vanilla, Steamodded and PvP can each create an Orbital tag.
+function MPAPI.orbital_hand()
+	return pick_hand('orbital')
+end
