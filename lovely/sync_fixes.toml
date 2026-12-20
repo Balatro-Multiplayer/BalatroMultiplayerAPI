@@ -1,0 +1,27 @@
+# The helpers in api/sync_fixes/poker_hands.lua return nil when the game should
+# make its usual pick. Keep the original calls as fallbacks so we never roll twice.
+[manifest]
+version = "1.0.0"
+dump_lua = true
+priority = 0
+
+# Give To Do List a visible hand before Steamodded can roll a placeholder and retry.
+[[patches]]
+[patches.pattern]
+target = "card.lua"
+pattern = '''while not self.ability.to_do_poker_hand do'''
+position = "before"
+payload = '''
+self.ability.to_do_poker_hand = MPAPI.to_do_new_hand()
+'''
+match_indent = true
+
+[[patches]]
+[patches.pattern]
+target = "card.lua"
+pattern = '''self.ability.to_do_poker_hand = pseudorandom_element(_poker_hands, pseudoseed('to_do'))'''
+position = "at"
+payload = '''
+self.ability.to_do_poker_hand = MPAPI.to_do_reset_hand(self.ability.to_do_poker_hand) or pseudorandom_element(_poker_hands, pseudoseed('to_do'))
+'''
+match_indent = true
