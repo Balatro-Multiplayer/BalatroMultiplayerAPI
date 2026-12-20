@@ -26,6 +26,10 @@ MPAPI.LobbyEvent = {
 	-- connection drops next and the lobby is rejoined, under the same code,
 	-- once the server is back. Args: { grace_seconds }.
 	SERVER_RESTARTING = 'server_restarting',
+	-- Client-side only: this client's own socket dropped and the lobby is being rejoined
+	-- (Nakama lobbies), then the rejoin is done. No args.
+	CONNECTION_DROPPED = 'connection_dropped',
+	CONNECTION_RESTORED = 'connection_restored',
 	-- Client-side only: this client rejoined a running game it had dropped out
 	-- of, and the server sent what the others logged meanwhile (Nakama
 	-- lobbies). Args: { { playerId, events = { {t, opcode, args}, ... } }, ... }.
