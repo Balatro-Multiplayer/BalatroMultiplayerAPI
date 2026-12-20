@@ -330,7 +330,7 @@ return {
 			k_queue_refused_unknown = 'You may not queue right now.',
 			k_queue_refused_hint_mods_not_allowed = 'Disable them and restart the game to queue.',
 			k_queue_refused_hint_mods_unreported = 'Reconnect and try again.',
-			k_queue_refused_hint_integrity_required = 'Launch the game through BET on a Ranked Mod Profile to play Ranked.',
+			k_queue_refused_hint_integrity_required = 'Restart your game through BET on a Ranked Mod Profile, then queue again.',
 			k_queue_refused_hint_version_mismatch = 'Update the mod and try again.',
 			k_queue_refused_private_ok = 'Private lobbies allow any mods.',
 			k_rejoin_refused_title = 'Could Not Rejoin',
@@ -354,7 +354,7 @@ return {
 			k_connection_lost_menu = 'Main Menu',
 			k_ranked_launcher_outdated_body = 'A new version of Balatro Essentials Toolkit is required to continue playing Ranked. Update BET to keep playing.',
 			k_ranked_mods_outdated_body = 'Your Ranked mods are out of date. Relaunch through BET to update them, then queue again.',
-			k_ranked_verification_timeout_body = 'Could not verify your launcher in time. Make sure BET is still running, then queue again.',
+			k_ranked_verification_timeout_body = 'Could not verify your launcher in time. Restart your game through BET, then queue again.',
 			-- Ready-status hover badge (lobby player list)
 			k_ready = 'Ready',
 			k_not_ready = 'Not Ready',

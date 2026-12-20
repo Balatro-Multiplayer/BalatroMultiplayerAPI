@@ -205,9 +205,20 @@ end
 
 -- The answer to a refused ticket. The socket error is English text only, so
 -- the standing is asked again: when it now refuses, the mods overlay names
--- the mods (api/connection/standing.lua); otherwise the server's wording is
--- shown as it is.
-local function show_ticket_refusal(err)
+-- the mods or the missing launcher verification (api/connection/standing.lua);
+-- otherwise the server's wording is shown as it is. `ranked` says which queue
+-- the ticket was for: Ranked is the one that needs the launcher, so a refused
+-- ranked ticket of an unverified account (e.g. the one a dropped socket
+-- re-queues) says to restart the game, not just the server's bare English.
+-- Only when the server's own refusal IS the missing verification, though: a
+-- queue ban or Ranked switched off shows its own wording, not a restart hint.
+-- (The text is a wire contract with the server's integrity refusal.)
+local function is_integrity_refusal(err)
+	return tostring(err):lower():find('integrity verification required', 1, true) ~= nil
+end
+MPAPI.matchmaking._is_integrity_refusal = is_integrity_refusal
+
+local function show_ticket_refusal(err, ranked)
 	local function show_text()
 		if MPAPI.show_notice then
 			MPAPI.show_notice('k_queue_failed_title', tostring(err))
@@ -218,7 +229,9 @@ local function show_ticket_refusal(err)
 		return
 	end
 	MPAPI.refresh_account_standing(function(_, view)
-		local refusal = view and MPAPI.standing.queue_refusal(view, MPAPI.QueueKind.CASUAL, MPAPI.is_launcher_verified())
+		local kind = ranked and is_integrity_refusal(err) and MPAPI.QueueKind.RANKED or MPAPI.QueueKind.CASUAL
+		local official = MPAPI._internal.conn and MPAPI._internal.conn.is_official_server and MPAPI._internal.conn.is_official_server()
+		local refusal = view and MPAPI.standing.queue_refusal(view, kind, MPAPI.is_launcher_verified(), official)
 		if refusal then
 			MPAPI.show_standing_refusal(refusal)
 		else
@@ -226,6 +239,8 @@ local function show_ticket_refusal(err)
 		end
 	end)
 end
+
+MPAPI.matchmaking._show_ticket_refusal = show_ticket_refusal
 
 local function nakama_queue(opts, handle, ranked)
 	local NL = MPAPI.networking.nakama_lobby
@@ -243,7 +258,7 @@ local function nakama_queue(opts, handle, ranked)
 				-- The server's refusal (queue ban, queue switched off, the
 				-- account's standing) is the player's only answer to pressing
 				-- QUEUE; say it on screen.
-				show_ticket_refusal(err)
+				show_ticket_refusal(err, ranked)
 				return
 			end
 			if handle._left or handle.match_id then
