@@ -50,7 +50,8 @@ end
 '''
 match_indent = true
 
-# Steamodded 26.x builds the boss pool in SMODS.create_blind_pool instead, with the same loop.
+# Steamodded 26.x builds blind pools here. Keep inactive content out just as in
+# vanilla above, whether or not the ruleset uses The Order.
 [[patches]]
 [patches.pattern]
 target = '''=[SMODS _ "src/utils/weights.lua"]'''

@@ -4,7 +4,7 @@ version = "1.0.0"
 dump_lua = true
 priority = 0
 
-# Patches boss generation to be ante-based, drawn from the full list (saved here before vanilla culls it)
+# Save the full list before vanilla removes more frequently used bosses.
 [[patches]]
 [patches.pattern]
 target = "functions/common_events.lua"
@@ -28,15 +28,14 @@ else
 end'''
 match_indent = true
 
-# Steamodded 26.x picks bosses here instead. 26.829.0 and 26.901.0 built the pool in per-launch table
-# order, hence the sorts; the boss on show stays in the full list, as in vanilla.
+# Steamodded 26.x: keep the original pool order for normal picks. Only The Order
+# draws from a sorted full list, including the boss currently on display.
 [[patches]]
 [patches.pattern]
 target = '''=[SMODS _ "src/game_objects/blind.lua"]'''
 pattern = "ret_boss = pseudorandom_element(SMODS.create_blind_pool(blind_type), pseudoseed(blind_type or 'boss'))"
 position = "at"
 payload = '''local _pool = SMODS.create_blind_pool(blind_type)
-table.sort(_pool)
 if (blind_type or 'boss') == 'boss' and MPAPI.should_use_the_order() then
 	local _choices = G.GAME.round_resets.blind_choices
 	local _shown = _choices.Boss
