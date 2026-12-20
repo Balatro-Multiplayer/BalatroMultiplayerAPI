@@ -4,8 +4,7 @@ version = "1.0.0"
 dump_lua = true
 priority = 0
 
-# Patches boss generation to be ante-based
-# The full list is saved before vanilla drops the bosses used more often than the rest.
+# Patches boss generation to be ante-based, drawn from the full list (saved here before vanilla culls it)
 [[patches]]
 [patches.pattern]
 target = "functions/common_events.lua"
@@ -29,9 +28,8 @@ else
 end'''
 match_indent = true
 
-# Steamodded 26.x picks bosses in SMODS.get_new_blind, so the patches above never run there.
-# 26.829.0 and 26.901.0 also built the pool in table order, which differs per launch, hence the sorts.
-# The boss on show is put back into the full list, as vanilla keeps it there.
+# Steamodded 26.x picks bosses here instead. 26.829.0 and 26.901.0 built the pool in per-launch table
+# order, hence the sorts; the boss on show stays in the full list, as in vanilla.
 [[patches]]
 [patches.pattern]
 target = '''=[SMODS _ "src/game_objects/blind.lua"]'''
