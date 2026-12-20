@@ -1,12 +1,11 @@
-# Fixes for vanilla and Steamodded bugs that give the two players different random results,
-# with or without The Order. Each applies only when MPAPI.in_synced_run(); otherwise vanilla runs.
+# The helpers in api/sync_fixes/poker_hands.lua return nil when the game should
+# make its usual pick. Keep the original calls as fallbacks so we never roll twice.
 [manifest]
 version = "1.0.0"
 dump_lua = true
 priority = 0
 
-# To Do List: the same hand for both players and on every operating system (vanilla bug, made
-# worse by Steamodded's placeholder hand). See MPAPI.to_do_new_hand in api/the_order/poker_hands.lua.
+# Give To Do List a visible hand before Steamodded can roll a placeholder and retry.
 [[patches]]
 [patches.pattern]
 target = "card.lua"
@@ -27,8 +26,7 @@ self.ability.to_do_poker_hand = MPAPI.to_do_reset_hand(self.ability.to_do_poker_
 '''
 match_indent = true
 
-# Orbital tag: the same hand for both players on every operating system. Vanilla builds the list
-# with pairs(), whose order differs between platforms. See MPAPI.orbital_hand.
+# Vanilla blind selection. PvP calls the same helper from its own screen.
 [[patches]]
 [patches.pattern]
 target = "functions/UI_definitions.lua"

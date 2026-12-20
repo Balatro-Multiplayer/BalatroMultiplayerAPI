@@ -1,7 +1,4 @@
--- Contract test: in a synced run (The Order on, or in a lobby) a new To Do List takes exactly one
--- pick, in G.handlist order. Only cards made for a player (create_card, copy_card, add_joker)
--- draw from 'to_do'; cards only shown draw from 'false_to_do'. Outside a synced run vanilla
--- picks. Run from the MPAPI repository root:
+-- Check which random queues To Do List and Orbital advance, with and without The Order.
 -- luajit tests/to_do_list_sync_test.lua
 local checks = 0
 local function check(condition, message)
@@ -36,7 +33,8 @@ function pseudorandom_element(list, seed)
 end
 
 -- Stand-ins for the vanilla functions card_creation.lua wraps: each makes a To Do List.
-function create_card()
+function create_card(nested)
+	if nested then copy_card() end
 	return MPAPI.to_do_new_hand()
 end
 function copy_card()
@@ -46,7 +44,9 @@ function add_joker()
 	return MPAPI.to_do_new_hand()
 end
 dofile('api/the_order/gates.lua')
-dofile('api/the_order/poker_hands.lua')
+dofile('api/sync_fixes/gates.lua')
+dofile('api/sync_fixes/poker_hands.lua')
+dofile('api/sync_fixes/card_creation.lua')
 dofile('api/the_order/card_creation.lua')
 
 -- A fresh run: Flush is hidden, every queue starts over.
@@ -100,9 +100,23 @@ for _ = 1, 20 do
 end
 check(calls.to_do == 20, 'one pick per reset')
 
--- Outside a synced run nothing is drawn here, so vanilla picks.
+-- A nested copy must not turn its parent into a display card.
+new_run(false, true)
+create_card(true)
+check(calls.to_do == 2 and not calls.false_to_do, 'nested cards both take real picks')
+check(not MPAPI.making_real_card, 'outer card restores the flag')
+
+-- Local lobbies have no lobby code. Playback must still match live play.
+for _, settings in ipairs({ { false, true }, { true, true }, { true, false } }) do
+	new_run(settings[1], settings[2])
+	check(MPAPI.orbital_hand() == 'Four of a Kind', 'Orbital uses visible hand order')
+	check(calls.orbital == 1 and not calls.to_do, 'one Orbital roll, no To Do List roll')
+end
+
+-- Ordinary single-player leaves all three picks to the game.
 new_run(false, false)
-check(MPAPI.to_do_new_hand() == nil and MPAPI.to_do_reset_hand('Pair') == nil, 'nil outside a synced run')
-check(calls.to_do == nil and calls.false_to_do == nil, 'no picks outside a synced run')
+check(MPAPI.to_do_new_hand() == nil and MPAPI.to_do_reset_hand('Pair') == nil, 'vanilla To Do List fallback')
+check(MPAPI.orbital_hand() == nil, 'vanilla Orbital fallback')
+check(next(calls) == nil, 'no picks in ordinary single-player')
 
 print(('ok   %d checks'):format(checks))
