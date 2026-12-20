@@ -284,16 +284,6 @@ end
 
 MPAPI.account_button = MPAPI.ui_element(create_UIBox_account_button)
 
--- The panel belongs to the main menu. Redrawn during a run it sits on top of the game, and
--- returning to the menu builds it again anyway.
-local update_account_button = MPAPI.account_button.update
-function MPAPI.account_button:update()
-	if G.STAGE == G.STAGES.RUN then
-		return
-	end
-	return update_account_button(self)
-end
-
 -----------------------------
 -- OVERRIDES
 -----------------------------
