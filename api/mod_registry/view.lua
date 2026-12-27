@@ -19,6 +19,9 @@ state.connect_to_default_server = function(mod)
 end
 
 state.update_account_button = function()
+	if G.STAGE == G.STAGES.RUN then
+		return
+	end
 	if MPAPI.account_button then
 		MPAPI.account_button:update()
 	end
