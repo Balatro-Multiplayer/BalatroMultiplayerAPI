@@ -33,6 +33,7 @@ end
 local function on_player_disconnected(lobby, data)
 	if data.playerId and lobby._players[data.playerId] then
 		lobby._players[data.playerId].is_away = true
+		MPAPI.chat.system_message('k_chat_player_disconnected', lobby._players[data.playerId].displayName or data.playerId, lobby.grace_seconds)
 	end
 	lobby:_fire(MPAPI.LobbyEvent.PLAYER_DISCONNECTED, data.playerId)
 end
@@ -40,6 +41,7 @@ end
 local function on_player_reconnected(lobby, data)
 	if data.playerId and lobby._players[data.playerId] then
 		lobby._players[data.playerId].is_away = false
+		MPAPI.chat.system_message('k_chat_player_reconnected', lobby._players[data.playerId].displayName or data.playerId)
 	end
 	lobby:_fire(MPAPI.LobbyEvent.PLAYER_RECONNECTED, data.playerId)
 end
