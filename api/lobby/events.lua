@@ -16,6 +16,7 @@ end
 local function on_player_left(lobby, data)
 	if data.playerId then
 		lobby._players[data.playerId] = nil
+		lobby._game.ready[data.playerId] = nil
 	end
 	lobby:_fire(MPAPI.LobbyEvent.PLAYER_LEFT, data.playerId)
 end
@@ -54,18 +55,36 @@ local function on_player_catching_up(lobby, data)
 	lobby:_fire(MPAPI.LobbyEvent.PLAYER_CATCHING_UP, data.playerId, catching_up)
 end
 
-local function on_metadata_changed(lobby, data)
-	if data.data then
-		lobby._metadata = data.data
+-- A write is settled by metadata_changed or by an explicit rejection.
+-- Legacy servers deliver one ordered metadata_changed per write without IDs.
+function L.finish_metadata_write(lobby, write_id)
+	local writes = lobby._metadata_writes
+	if not lobby.is_host or not writes[1] then return end
+	if write_id then
+		while writes[1] and writes[1].id <= write_id do table.remove(writes, 1) end
+	elseif not (lobby.server_features and lobby.server_features.metadata_ready) then
+		table.remove(writes, 1)
 	end
+end
+
+local function on_metadata_changed(lobby, data)
+	local revision = data.readyRevision
+	if revision and revision < lobby.ready_revision then return end
+	lobby._metadata = data.data or lobby._metadata
+	L.finish_metadata_write(lobby, data.writeId)
+	if revision and revision > lobby.ready_revision then L.reset_ready(lobby, revision) end
 	lobby:_fire(MPAPI.LobbyEvent.METADATA_CHANGED, lobby._metadata)
 end
 
 local function on_host_changed(lobby, data)
+	local had_edits = #lobby._metadata_writes > 0
 	if data.playerId then
+		lobby._metadata_writes = {}
 		lobby.host_id = data.playerId
 		lobby.is_host = (data.playerId == lobby.player_id)
 	end
+	-- Editors displaying pending writes must revert to the confirmed view.
+	if had_edits then lobby:_fire(MPAPI.LobbyEvent.METADATA_CHANGED, lobby._metadata) end
 	lobby:_fire(MPAPI.LobbyEvent.HOST_CHANGED, data.playerId)
 end
 
@@ -98,10 +117,7 @@ local function on_player_kicked(lobby, data)
 		return
 	end
 
-	if data.playerId then
-		lobby._players[data.playerId] = nil
-	end
-	lobby:_fire(MPAPI.LobbyEvent.PLAYER_LEFT, data.playerId)
+	on_player_left(lobby, data)
 end
 
 local function on_lobby_closed(lobby)
@@ -149,15 +165,6 @@ L.apply_event = function(lobby, data)
 	if handler then
 		handler(lobby, data)
 	end
-end
-
-L.apply_metadata = function(lobby, data)
-	if lobby._destroyed or type(data) ~= 'table' then
-		return
-	end
-
-	lobby._metadata = data
-	lobby:_fire(MPAPI.LobbyEvent.METADATA_CHANGED, lobby._metadata)
 end
 
 -- info nil: the player is gone.

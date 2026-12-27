@@ -1,6 +1,21 @@
 MPAPI._internal.lobby = MPAPI._internal.lobby or {}
 local L = MPAPI._internal.lobby
 
+-- Apply the metadata and the reset before notifying any listener. A player
+-- may have a Ready request in flight that the server hasn't accepted yet.
+function L.reset_ready(lobby, revision)
+	lobby.ready_revision = revision
+	lobby._game.ready = {}
+	local changed = {}
+	for id, player in pairs(lobby._players) do
+		if player.ready then changed[#changed + 1] = id end
+		player.ready = false
+	end
+	for _, id in ipairs(changed) do
+		lobby:_fire(MPAPI.LobbyEvent.PLAYER_READY_CHANGED, id, false)
+	end
+end
+
 -- Generic, gamemode-agnostic per-player ready flag on the lobby roster. Any
 -- mod's ready-broadcast action handler calls this for every client (not just
 -- the host) so core lobby UI (the card hover popup) can show a ready badge
