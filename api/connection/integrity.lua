@@ -59,6 +59,7 @@ local function on_integrity(msg)
 		-- After the player gave up on Ranked no verdict may re-enable it.
 		return
 	end
+	A.challenge_received_at = nil
 	if msg.verified then
 		A.mark_server_verified()
 	else

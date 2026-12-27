@@ -40,8 +40,9 @@ Gate.State = {
 }
 local S = Gate.State
 
--- Seconds a single attempt waits before the player is asked what to do.
-Gate.DEFAULT_WINDOW = 5
+-- Seconds a single attempt waits before the player is asked what to do: as
+-- long as the server waits for a login challenge's answer.
+Gate.DEFAULT_WINDOW = 30
 
 function Gate.new(opts)
 	opts = opts or {}
