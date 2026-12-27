@@ -109,6 +109,8 @@ L.apply_snapshot = function(lobby, snapshot, announce)
 	-- Missing on older servers: consumers must treat that as unsupported.
 	lobby.server_features = type(snapshot.serverFeatures) == 'table' and snapshot.serverFeatures or {}
 	lobby._metadata = type(snapshot.metadata) == 'table' and snapshot.metadata or {}
+	lobby._metadata_writes = {}
+	lobby.ready_revision = snapshot.readyRevision or 0
 	lobby._player_state = snapshot.ownState
 	lobby._players = roster
 	-- The group casual queue this (home) lobby is in, or nil; a matchmade
@@ -123,7 +125,14 @@ L.apply_snapshot = function(lobby, snapshot, announce)
 	for id, ready in pairs(type(game.ready) == 'table' and game.ready or {}) do
 		if ready == true and roster[id] then
 			lobby._game.ready[id] = true
-			MPAPI.set_player_ready(lobby, id, true)
+			roster[id].ready = true
+		end
+	end
+	-- Install the entire tally first. On rejoin a missing true is also a
+	-- change: this client may have missed a reset while disconnected.
+	for id, player in pairs(roster) do
+		if player.ready or (announce and before[id] and before[id].ready) then
+			MPAPI.set_player_ready(lobby, id, player.ready == true)
 		end
 	end
 	lobby._game.result_pending = game.resultPending == true
@@ -225,9 +234,9 @@ local function on_data(lobby, on_ready, op, data)
 			L.resend_log_events(lobby)
 		end
 	elseif op == ServerOp.EVENT then
+		-- Legacy servers send a redundant METADATA frame first. Only the
+		-- metadata_changed event acknowledges a write.
 		L.apply_event(lobby, data)
-	elseif op == ServerOp.METADATA then
-		L.apply_metadata(lobby, data)
 	elseif op == ServerOp.PLAYER_INFO then
 		if type(data.playerId) == 'string' then
 			L.apply_player_info(lobby, data.playerId, type(data.info) == 'table' and data.info or nil)
@@ -248,6 +257,10 @@ local function on_data(lobby, on_ready, op, data)
 			MPAPI.chat.on_message(lobby, data.senderId, data.displayName, data.message)
 		end
 	elseif op == ServerOp.ERROR then
+		if data.writeId then
+			L.finish_metadata_write(lobby, data.writeId)
+			lobby:_fire(MPAPI.LobbyEvent.METADATA_CHANGED, lobby._metadata)
+		end
 		fail(lobby, data.message or 'Lobby error')
 	elseif op == ServerOp.SERVER_RESTARTING then
 		-- The socket drops next; the rejoin finds the lobby again once the

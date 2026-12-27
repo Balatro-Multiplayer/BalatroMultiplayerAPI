@@ -44,6 +44,9 @@ L.create_object = function(opts)
 		player_id = opts.player_id,
 		_connection = opts.connection,
 		_metadata = opts.metadata or {},
+		_metadata_writes = {},
+		_next_write_id = 0,
+		ready_revision = 0,
 		_player_state = nil,
 		_players = {},
 		_event_handlers = {},
@@ -91,29 +94,60 @@ L.create_object = function(opts)
 		end
 	end
 
-	function lobby:set_metadata(tbl)
+	function lobby:can_reset_ready()
+		return not self._destroyed and self.is_host and not self:is_game_started()
+			and (self._local_mode or (self.server_features or {}).metadata_ready == 1)
+	end
+
+	function lobby:set_metadata(tbl, options)
 		if self._destroyed then
-			return
+			return false
 		end
 		if not self.is_host then
 			self:_fire(MPAPI.LobbyEvent.ERROR, MPAPI.make_error(MPAPI.ErrorKind.VALIDATION, 'Only the host can set metadata'))
-			return
+			return false
 		end
+		local reset = options and options.reset_ready
+		-- Never silently downgrade a consent-changing write on an old server.
+		if reset and not self:can_reset_ready() then return false end
 		-- Offline lobby: no server round-trip; merge locally and notify listeners.
 		if self._local_mode then
 			for k, v in pairs(tbl) do
 				self._metadata[k] = v
 			end
+			if reset then L.reset_ready(self, self.ready_revision + 1) end
 			self:_fire(MPAPI.LobbyEvent.METADATA_CHANGED, self._metadata)
-			return
+			return true
 		end
 		-- The server merges it and broadcasts it back to everyone.
 		local NL = MPAPI.networking.nakama_lobby
-		NL.send(NL.ClientOp.SET_METADATA, { metadata = tbl })
+		self._next_write_id = self._next_write_id + 1
+		local id = self._next_write_id
+		if not NL.send(NL.ClientOp.SET_METADATA, { metadata = tbl, resetReady = reset, writeId = id }) then
+			return false
+		end
+		table.insert(self._metadata_writes, { id = id, patch = tbl, reset = reset })
+		return true
 	end
 
-	function lobby:get_metadata()
-		return self._metadata
+	-- Game logic reads confirmed metadata. Editors can overlay their newer
+	-- writes while the server is still acknowledging an earlier edit.
+	function lobby:get_metadata(include_pending)
+		if not include_pending or not self.is_host or #self._metadata_writes == 0 then return self._metadata end
+		local merged = {}
+		for k, v in pairs(self._metadata) do merged[k] = v end
+		for _, write in ipairs(self._metadata_writes) do
+			for k, v in pairs(write.patch) do merged[k] = v end
+		end
+		return merged
+	end
+
+	function lobby:is_player_ready(id)
+		for _, write in ipairs(self._metadata_writes) do
+			if write.reset then return false end
+		end
+		if self._local_mode then return self._players[id] ~= nil and self._players[id].ready == true end
+		return self._game.ready[id] == true
 	end
 
 	function lobby:get_gamemode_instance()

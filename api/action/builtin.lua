@@ -17,12 +17,14 @@ MPAPI.ActionType({
 	authoritative = true,
 	parameters = {
 		{ key = 'ready', type = 'boolean', required = true },
+		{ key = 'readyRevision', type = 'number' },
 	},
 	on_receive = function(_, _, result)
 		local lobby = MPAPI.get_current_lobby()
 		if not (lobby and type(result) == 'table' and type(result.playerId) == 'string') then
 			return
 		end
+		if (result.readyRevision or 0) ~= lobby.ready_revision then return end
 		lobby._game.ready[result.playerId] = result.ready == true or nil
 		MPAPI.set_player_ready(lobby, result.playerId, result.ready == true)
 	end,
@@ -44,6 +46,7 @@ MPAPI.ActionType({
 		{ key = 'stake', type = 'number' },
 		{ key = 'options', type = 'table' },
 		{ key = 'minPlayers', type = 'number' },
+		{ key = 'readyRevision', type = 'number' },
 	},
 	on_receive = on_game_started,
 })
@@ -344,7 +347,7 @@ L.set_ready = function(lobby, ready, cb)
 				cb(err)
 			end
 		end)
-		:send(nil, { ready = ready and true or false })
+		:send(nil, { ready = ready and true or false, readyRevision = lobby.ready_revision })
 end
 
 -- Sends one of these actions to the server; cb(err, result).
@@ -370,6 +373,7 @@ L.start_game = function(lobby, opts, cb)
 		stake = opts.stake,
 		options = opts.options,
 		minPlayers = opts.min_players,
+		readyRevision = lobby.ready_revision,
 	}, cb)
 end
 

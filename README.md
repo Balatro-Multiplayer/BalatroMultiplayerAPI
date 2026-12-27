@@ -170,12 +170,21 @@ lobby:on('connected', function() ... end)  -- event names are in MPAPI.LobbyEven
 lobby.code, lobby.is_host, lobby.player_id
 lobby:get_players()                         -- { { id, displayName, is_away, ... }, ... }
 lobby:set_metadata({ gamemode = 'mymod_duel' })  -- host only; the server merges and broadcasts it
-lobby:get_metadata()
+lobby:get_metadata()                        -- confirmed, including on reconnect
+lobby:get_metadata(true)                    -- editor view: include the host's pending writes
 lobby:set_player_state(tbl)                 -- your own state; the server keeps it for reconnects
 lobby:leave()
 ```
 
 Every online lobby is a server-authoritative Nakama match. The server records who sent each message, enforces that only the host can set metadata, and holds a player's seat for a grace period (120 seconds by default) when they drop. A player who reconnects in time is put back into the same lobby.
+
+Ordinary metadata writes preserve readiness. When a change needs fresh consent, use
+`lobby:set_metadata(patch, { reset_ready = true })`. This returns `false` without sending
+if `lobby:can_reset_ready()` is false (including on older servers), or the socket is down.
+`true` means sent, not confirmed. On `metadata_changed`, the patch and readiness reset
+are visible together. `lobby:is_player_ready(id)` also returns false while the host's reset
+is pending. `lobby.ready_revision` comes from the server; MPAPI includes it automatically
+on Ready and Start. Once a lobby resets, clients without revision support cannot ready or start.
 
 The server also referees the ready/start/result flow for every gamemode:
 
