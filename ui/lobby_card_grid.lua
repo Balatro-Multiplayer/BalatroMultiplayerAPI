@@ -164,7 +164,7 @@ MPAPI._new_card_grid = function()
 	function grid:build_lobby_nodes(lobby)
 		self.lobby = lobby
 		self._player_card_map = {}
-		self._max_players = lobby.max_players or 16
+		self._max_players = lobby.player_limit and lobby:player_limit() or lobby.max_players or 16
 
 		local players = lobby:get_players()
 		self:create_card_rows(math.max(1, #players))

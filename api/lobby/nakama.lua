@@ -259,6 +259,12 @@ local function on_data(lobby, on_ready, op, data)
 			MPAPI.chat.on_message(lobby, data.senderId, data.displayName, data.message)
 		end
 	elseif op == ServerOp.ERROR then
+		-- An accepted attempt can still lose the last seat before the
+		-- server commits its roster. There will be no first snapshot.
+		if not lobby._nakama_ready then
+			refused(lobby, 'k_lobby_join_failed_title', data.message)
+			return
+		end
 		if data.writeId then
 			L.finish_metadata_write(lobby, data.writeId)
 			lobby:_fire(MPAPI.LobbyEvent.METADATA_CHANGED, lobby._metadata)
@@ -297,7 +303,7 @@ local function connected(lobby)
 end
 
 -- Joins the lobby's match; on_ready(lobby) runs on the first snapshot.
-local function attach(lobby, match_id, on_ready)
+local function attach(lobby, match_id, on_ready, listing_revision)
 	local session = MPAPI.get_nakama_session()
 	lobby.player_id = session and session.user_id or lobby.player_id
 	lobby._match_id = match_id
@@ -385,7 +391,7 @@ local function attach(lobby, match_id, on_ready)
 			return
 		end
 		refused(lobby, 'k_lobby_join_failed_title', err)
-	end)
+	end, { inviteCode = lobby.code, listingRevision = listing_revision and tostring(listing_revision) })
 end
 
 local function new_lobby(conn, mod_id, opts)
@@ -461,15 +467,15 @@ L.nakama_join_lobby = function(mod_id, code)
 	return lobby
 end
 
--- Joins the lobby the matchmaker made (no code lookup: the ticket's match id is
--- all there is; the code arrives with the first snapshot).
-L.nakama_join_match = function(mod_id, match_id)
+-- Matchmaking tickets and browser listings already carry a match ID. The
+-- latter also carry the revision the player inspected. Code comes on snapshot.
+L.nakama_join_match = function(mod_id, match_id, listing_revision)
 	local conn = connected_conn('join_match')
 	if not conn then
 		return nil
 	end
 	local lobby = new_lobby(conn, mod_id, {})
-	attach(lobby, match_id, connected)
+	attach(lobby, match_id, connected, listing_revision)
 	return lobby
 end
 

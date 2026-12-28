@@ -178,6 +178,24 @@ lobby:leave()
 
 Every online lobby is a server-authoritative Nakama match. The server records who sent each message, enforces that only the host can set metadata, and holds a player's seat for a grace period (120 seconds by default) when they drop. A player who reconnects in time is put back into the same lobby.
 
+#### Public listings
+
+A player-hosted lobby stays `private` even while discoverable. With
+`lobby.server_features.lobby_listing == 1`, the host can send
+`lobby:set_metadata({ kind = 'private', listed = true, player_limit = 4 })`.
+The optional limit applies to all new seats while listed; `lobby:player_limit()`
+reports it, and `listed = false` restores the creation capacity. Neither edit
+resets readiness. Matchmade games and parties are not listings.
+
+`MPAPI.list_lobbies(mod_id, function(err, rows) ... end)` returns up to 100 open
+games for that mod. Each row has `playerCount`, `maxPlayers`, a bounded `summary`
+of the format, deck, stake and discrete `setting_choices`, and a `matchId` and
+`revision`. Pass the row to `MPAPI.join_listed_lobby(mod_id, row)`; a changed
+listing requires refreshing. Invitation codes are not browser data. Once a game
+has been advertised, code joins need an API that sends the code at admission.
+
+#### Readiness and starting a game
+
 Ordinary metadata writes preserve readiness. When a change needs fresh consent, use
 `lobby:set_metadata(patch, { reset_ready = true })`. This returns `false` without sending
 if `lobby:can_reset_ready()` is false (including on older servers), or the socket is down.

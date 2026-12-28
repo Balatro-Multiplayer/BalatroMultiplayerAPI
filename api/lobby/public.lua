@@ -59,6 +59,23 @@ MPAPI.join_lobby = function(mod_id, code)
 	return L.nakama_join_lobby(mod_id, code)
 end
 
+-- Discovery never supplies an invitation code. Keep the revision with the
+-- match ID so the server can reject an obsolete selection at admission.
+MPAPI.list_lobbies = function(mod_id, callback)
+	MPAPI.networking.nakama_lobby.rpc('lobby_list', { modId = mod_id }, function(err, data)
+		if err then
+			callback(MPAPI.make_error(MPAPI.ErrorKind.SERVER, tostring(err)))
+			return
+		end
+		callback(nil, data.lobbies or {})
+	end)
+end
+
+MPAPI.join_listed_lobby = function(mod_id, listing)
+	if type(listing) ~= 'table' or type(listing.matchId) ~= 'string' or type(listing.revision) ~= 'number' then return end
+	return L.nakama_join_match(mod_id, listing.matchId, listing.revision)
+end
+
 MPAPI.get_current_lobby = function()
 	return L.current
 end

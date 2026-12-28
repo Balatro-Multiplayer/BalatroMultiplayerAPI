@@ -99,6 +99,14 @@ L.create_object = function(opts)
 			and (self._local_mode or (self.server_features or {}).metadata_ready == 1)
 	end
 
+	function lobby:player_limit()
+		local meta = self:get_metadata()
+		if (self.server_features or {}).lobby_listing == 1 and meta.listed and meta.player_limit then
+			return meta.player_limit
+		end
+		return self.max_players
+	end
+
 	function lobby:set_metadata(tbl, options)
 		if self._destroyed then
 			return false

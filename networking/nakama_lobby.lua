@@ -358,12 +358,16 @@ end
 -- lost(reason), refused_wait(err, retry) }; data is required, the rest
 -- optional. refused_wait returns true to hold a refused rejoin until it calls
 -- retry(), or retry(true) to take the refusal as final. cb(err_message).
-function NL.join(match_id, mod_id, listener, cb)
+function NL.join(match_id, mod_id, listener, cb, access)
 	if match then
 		cb('Already in a Nakama lobby')
 		return
 	end
 	match = { id = match_id, metadata = join_metadata(mod_id), listener = listener }
+	if access then
+		match.metadata.inviteCode = access.inviteCode
+		match.metadata.listingRevision = access.listingRevision
+	end
 	local this = match
 	send_join(function(err)
 		if match ~= this then
