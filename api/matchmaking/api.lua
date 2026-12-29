@@ -171,7 +171,7 @@ MPAPI.matchmaking._nakama_ticket = function(opts, ranked, rating, spread, ranges
 		max_count = max_count,
 		count_multiple = count_multiple,
 		query = query,
-		strings = { modId = opts.mod_id, mode = mode, kind = kind },
+		strings = { modId = opts.mod_id, mode = mode, kind = kind, queueRefusals = '1' },
 		numbers = numbers,
 	}
 end
@@ -203,28 +203,16 @@ local function queue_wait(handle)
 	return love.timer.getTime() - (handle._queued_at or love.timer.getTime())
 end
 
--- The answer to a refused ticket. The socket error is English text only, so
--- the standing is asked again: when it now refuses, the mods overlay names
--- the mods (api/connection/standing.lua); otherwise the server's wording is
--- shown as it is.
-local function show_ticket_refusal(err)
-	local function show_text()
-		if MPAPI.show_notice then
-			MPAPI.show_notice('k_queue_failed_title', tostring(err))
+-- MatchmakerAdd carries the QUEUE_CANCELLED refusal as a string.
+local function ticket_refusal(message)
+	local payload = message:match('^queue_refused:(.*)$')
+	if payload then
+		local ok, data = pcall(MPAPI.json_decode, payload)
+		if ok and type(data) == 'table' then
+			return MPAPI._internal.moderation.standing_refusal_of(data), data.reason or message
 		end
 	end
-	if not MPAPI.refresh_account_standing then
-		show_text()
-		return
-	end
-	MPAPI.refresh_account_standing(function(_, view)
-		local refusal = view and MPAPI.standing.queue_refusal(view, MPAPI.QueueKind.CASUAL, MPAPI.is_launcher_verified())
-		if refusal then
-			MPAPI.show_standing_refusal(refusal)
-		else
-			show_text()
-		end
-	end)
+	return nil, message
 end
 
 local function nakama_queue(opts, handle, ranked)
@@ -237,17 +225,20 @@ local function nakama_queue(opts, handle, ranked)
 	-- fires), false for a fresh ticket replacing one.
 	local function on_ticket(first)
 		return function(err, ticket)
-			if err then
-				MPAPI._internal.mm.remove_handle(handle)
-				handle:_fire(MPAPI.MatchmakingEvent.ERROR, MPAPI.make_error(MPAPI.ErrorKind.SERVER, tostring(err)))
-				-- The server's refusal (queue ban, queue switched off, the
-				-- account's standing) is the player's only answer to pressing
-				-- QUEUE; say it on screen.
-				show_ticket_refusal(err)
+			if handle._left or handle.match_id then
+				if ticket then NL.unqueue(ticket) end
 				return
 			end
-			if handle._left or handle.match_id then
-				NL.unqueue(ticket)
+			if err then
+				local mm = MPAPI._internal.mm
+				local refusal, message = ticket_refusal(tostring(err))
+				if refusal then
+					mm.refuse_handle(handle, refusal)
+					MPAPI.show_standing_refusal(refusal)
+				else
+					mm.end_handle(handle, MPAPI.make_error(MPAPI.ErrorKind.SERVER, message))
+					if MPAPI.show_notice then MPAPI.show_notice('k_queue_failed_title', message) end
+				end
 				return
 			end
 			handle._nakama_ticket = ticket

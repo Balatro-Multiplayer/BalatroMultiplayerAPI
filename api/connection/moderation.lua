@@ -101,11 +101,12 @@ M.standing_refusal_of = standing_refusal_of
 -- ranked-readiness check (which names none), every ranked one.
 local function cancelled_handles(mm, msg)
 	if msg.modId then
-		return { mm.find_handle_by_mode(msg.modId, msg.mode) }
+		local ranked_only = msg.code == MPAPI.QueueRefusalCode.INTEGRITY_REQUIRED
+		return { mm.find_handle_by_mode(msg.modId, msg.mode, ranked_only) }
 	end
 	local targets = {}
 	for _, h in ipairs(mm.handles) do
-		if h._nakama_ranked then
+		if h._nakama_ranked and not h.match_id then
 			targets[#targets + 1] = h
 		end
 	end
@@ -125,6 +126,7 @@ local function on_queue_cancelled(msg)
 	local standing = standing_refusal_of(msg)
 	local ended = false
 	for _, handle in ipairs(cancelled_handles(mm, msg)) do
+		handle._left = true -- A replacement ticket may still be in flight.
 		if handle._nakama_ticket then
 			MPAPI.networking.nakama_lobby.unqueue(handle._nakama_ticket)
 			handle._nakama_ticket = nil
