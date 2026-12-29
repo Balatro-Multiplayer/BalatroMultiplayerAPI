@@ -30,16 +30,93 @@ local function give_stdval(card)
 	card.mp_stdval = card.mp_stdval + (stdval.editions[card.edition and card.edition.type or 'nil'] or 0)
 end
 
-local function give_shufflevals(tbl, seed, joker)
+-- Deck shuffles: plain cards you have one of keep their suit+rank list. Every other card joins one shared Line,
+-- sorted best first, so your Nth Line card shares a draw value with your opponent's Nth.
+local PLAIN = 'none|c_base|none'
+
+local function combo(card)
+	return (card.edition and card.edition.type or 'none') .. '|' .. card.config.center_key .. '|' .. (card.seal or 'none')
+end
+
+local function identity(card)
+	return card.base.suit .. card.base.id .. '|' .. combo(card)
+end
+
+local function tier(card)
+	local poly = card.edition and card.edition.type == 'polychrome'
+	local red, glass = card.seal == 'Red', card.config.center_key == 'm_glass'
+	if poly and red and glass then return 1 end
+	if poly and red then return 2 end
+	if poly and glass then return 3 end
+	if red and glass then return 4 end
+	if red then return 5 end
+	if poly then return 6 end
+	if glass then return 7 end
+	if card.edition and card.edition.type then return 8 end
+	if combo(card) ~= PLAIN then return 9 end
+	return 10
+end
+
+-- Tiebreaks inside a tier, best first. Modded ones go last
+local ENHANCEMENT = { m_glass = 0, m_steel = 1, m_lucky = 2, m_gold = 3, m_wild = 4, m_mult = 5, m_bonus = 6, m_stone = 7 }
+local SEAL = { Red = 1, Gold = 2, Purple = 3, Blue = 4 }
+local SEAL_GLASS = { Red = 1, Purple = 2, Gold = 3, Blue = 4 } -- Purple beats Gold on Glass
+local EDITION = { polychrome = 1, holo = 2, foil = 3 }
+local EDITION_BLACK = { polychrome = 1, foil = 2, holo = 3 } -- Black Stake and up
+
+local function enhancement_pos(card)
+	return ENHANCEMENT[card.config.center_key] or (card.config.center_key == 'c_base' and 9 or 8)
+end
+
+local function seal_pos(card)
+	if not card.seal then return 6 end
+	return (card.config.center_key == 'm_glass' and SEAL_GLASS or SEAL)[card.seal] or 5
+end
+
+local function edition_pos(card)
+	if not (card.edition and card.edition.type) then return 5 end
+	return ((G.GAME.stake or 1) >= 4 and EDITION_BLACK or EDITION)[card.edition.type] or 4
+end
+
+local rank_pos = {}
+for i, id in ipairs({ 13, 12, 11, 5, 3, 4, 2, 14, 10, 8, 6, 9, 7 }) do rank_pos[id] = i end -- K Q J 5 3 4 2 A 10 8 6 9 7
+
+local function line_order(copies)
+	return function(a, b)
+		if a.mp_tier ~= b.mp_tier then return a.mp_tier < b.mp_tier end
+		local na, nb = copies[identity(a)], copies[identity(b)]
+		if na ~= nb then return na > nb end
+		local ea, eb = enhancement_pos(a), enhancement_pos(b)
+		if ea ~= eb then return ea < eb end
+		local sa, sb = seal_pos(a), seal_pos(b)
+		if sa ~= sb then return sa < sb end
+		local da, db = edition_pos(a), edition_pos(b)
+		if da ~= db then return da < db end
+		local ra, rb = rank_pos[a.base.id] or 99, rank_pos[b.base.id] or 99
+		if ra ~= rb then return ra < rb end
+		local pa, pb = a.ability.perma_bonus or 0, b.ability.perma_bonus or 0 -- Hiker chips
+		if pa ~= pb then return pa > pb end
+		return (a.base.suit_nominal or 0) > (b.base.suit_nominal or 0) -- modded suits may not have one
+	end
+end
+
+local function give_shufflevals(tbl, seed, joker, deck)
+	local copies = {}
+	if deck then
+		for _, v in pairs(tbl) do copies[identity(v)] = (copies[identity(v)] or 0) + 1 end
+	end
 	local tables = {}
 	for k, v in pairs(tbl) do
 		local key
 		if joker then
 			key = v.config.center.key
+		elseif deck and (combo(v) ~= PLAIN or copies[identity(v)] > 1) then
+			key = 'Line'
 		else
 			give_stdval(v)
 			key = v.config.center.key == 'm_stone' and 'Stone' or v.base.suit .. v.base.id
 		end
+		v.mp_tier = key == 'Line' and tier(v) or nil
 		tables[key] = tables[key] or {}
 		tables[key][#tables[key] + 1] = v
 	end
@@ -50,6 +127,8 @@ local function give_shufflevals(tbl, seed, joker)
 	for k, v in pairs(tables) do
 		if joker then
 			table.sort(v, function(a, b) return a.sort_id < b.sort_id end)
+		elseif k == 'Line' then
+			table.sort(v, line_order(copies))
 		else
 			table.sort(v, function(a, b) return a.mp_stdval > b.mp_stdval end)
 		end
@@ -61,6 +140,44 @@ local function give_shufflevals(tbl, seed, joker)
 		end
 		G.GAME.pseudorandom[mega_seed] = nil
 	end
+end
+
+-- Puts each group card at its value x deck size and fills the gaps with the cards already placed
+local function place(placed, group)
+	local n, out, prev = #placed + #group, {}, 0
+	for k, card in ipairs(group) do
+		local p = math.floor((1 - card.mp_shuffleval) * n) + 1
+		p = math.min(math.max(p, prev + 1), n - #group + k)
+		out[p], prev = card, p
+	end
+	local r = 1
+	for i = 1, n do
+		if not out[i] then out[i], r = placed[r], r + 1 end
+	end
+	return out
+end
+
+-- Line cards land at the same fraction of the deck for both players, whatever plain cards are around them.
+-- Placed one tier at a time, worst first, so the best tier lands exactly
+local function place_line(list)
+	local desc = function(a, b) return a.mp_shuffleval > b.mp_shuffleval end
+	local tiers, deck = {}, {}
+	for _, v in ipairs(list) do
+		if v.mp_tier then
+			tiers[v.mp_tier] = tiers[v.mp_tier] or {}
+			table.insert(tiers[v.mp_tier], v)
+		else
+			table.insert(deck, v)
+		end
+	end
+	table.sort(deck, desc)
+	for t = 10, 1, -1 do
+		if tiers[t] then
+			table.sort(tiers[t], desc)
+			deck = place(deck, tiers[t])
+		end
+	end
+	for i, v in ipairs(deck) do list[i] = v end
 end
 
 -- Rework shuffle RNG to be more consistent between players. Only takes over when
@@ -94,8 +211,8 @@ function pseudoshuffle(list, seed)
 			end
 		end
 		if is_p_card then
-			give_shufflevals(list, seed)
-			table.sort(list, function(a, b) return a.mp_shuffleval > b.mp_shuffleval end)
+			give_shufflevals(list, seed, false, true)
+			place_line(list)
 			return
 		end
 	end
