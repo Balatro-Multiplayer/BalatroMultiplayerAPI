@@ -4,8 +4,8 @@
 
 -- Sentinel layer name for the unmodified vanilla variant of a center.
 local VANILLA = 'vanilla'
--- Marker stored in place of a missing property so it round-trips back to nil.
-local ABSENT = 'NULL'
+-- A private marker distinguishes a missing property from false or any string.
+local ABSENT = {}
 
 local LOADED_REWORKS = {}
 
@@ -33,21 +33,27 @@ local function wrap_loc_vars_with_key(opts, loc_key)
 	end
 end
 
+local function bake_property(center, prefix, key, value)
+	local original = 'mp_vanilla_' .. key
+	if center[original] == nil then
+		local base = center[key]
+		if base == nil then
+			base = ABSENT
+		end
+		center[original] = base
+	end
+	center[prefix .. key] = value
+end
+
 local function bake_variant(center, opts, layer, reserved, needs_generate_ui, silent)
 	local prefix = 'mp_' .. layer .. '_'
 	for k, v in pairs(opts) do
 		if not reserved[k] then
-			center[prefix .. k] = v
-			if not center['mp_vanilla_' .. k] then
-				center['mp_vanilla_' .. k] = center[k] or ABSENT
-			end
+			bake_property(center, prefix, k, v)
 		end
 	end
 	if needs_generate_ui then
-		center[prefix .. 'generate_ui'] = SMODS.Center.generate_ui
-		if not center.mp_vanilla_generate_ui then
-			center.mp_vanilla_generate_ui = center.generate_ui or ABSENT
-		end
+		bake_property(center, prefix, 'generate_ui', SMODS.Center.generate_ui)
 	end
 	center.mp_reworks = center.mp_reworks or {}
 	center.mp_reworks[layer] = true
@@ -97,16 +103,31 @@ end
 -- Copy a single baked variant's properties back onto the live center, restoring
 -- the rarity pool when the rarity property changes.
 local function apply_variant(center, prefix)
-	for k in pairs(center) do
+	-- A rework can introduce new keys. Don't insert them while traversing
+	-- the same table with pairs: a resize can skip other hooks.
+	local properties = {}
+	for k, value in pairs(center) do
 		if string.sub(k, 1, #prefix) == prefix then
-			local orig = string.sub(k, #prefix + 1)
-			if orig == 'rarity' then
-				SMODS.remove_pool(G.P_JOKER_RARITY_POOLS[center[orig]], center.key)
-				table.insert(G.P_JOKER_RARITY_POOLS[center[k]], center)
-				table.sort(G.P_JOKER_RARITY_POOLS[center[k]], function(a, b) return a.order < b.order end)
-			end
-			center[orig] = (center[k] == ABSENT) and nil or center[k]
+			properties[string.sub(k, #prefix + 1)] = value
 		end
+	end
+	for key, value in pairs(properties) do
+		if value == ABSENT then
+			value = nil
+		end
+		if key == 'rarity' and value ~= center.rarity then
+			if center.rarity then
+				SMODS.remove_pool(G.P_JOKER_RARITY_POOLS[center.rarity], center.key)
+			end
+			if value then
+				local pool = G.P_JOKER_RARITY_POOLS[value]
+				table.insert(pool, center)
+				table.sort(pool, function(a, b)
+					return a.order < b.order
+				end)
+			end
+		end
+		center[key] = value
 	end
 end
 
