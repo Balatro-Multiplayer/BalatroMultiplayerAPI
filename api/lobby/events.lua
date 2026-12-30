@@ -122,10 +122,9 @@ local EVENT_HANDLERS = {
 	[MPAPI.LobbyEvent.GAME_ENDED] = function(lobby, data)
 		L.apply_game_ended(lobby, data.data)
 	end,
-	[MPAPI.LobbyEvent.CANCEL_LATE] = function(lobby, data)
-		local left = type(data.data) == 'table' and tonumber(data.data.left) or nil
-		lobby._game.late_cancels_left = left
-		lobby:_fire(MPAPI.LobbyEvent.CANCEL_LATE, left)
+	[MPAPI.LobbyEvent.CANCEL_CLOSED] = function(lobby)
+		lobby._game.cancel_closed = true
+		lobby:_fire(MPAPI.LobbyEvent.CANCEL_CLOSED)
 	end,
 }
 

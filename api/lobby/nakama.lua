@@ -129,8 +129,7 @@ L.apply_snapshot = function(lobby, snapshot, announce)
 		end
 	end
 	lobby._game.result_pending = game.resultPending == true
-	-- A JSON null may decode to a sentinel, so only a number counts.
-	lobby._game.late_cancels_left = type(game.lateCancelsLeft) == 'number' and game.lateCancelsLeft or nil
+	lobby._game.cancel_closed = game.cancelClosed == true
 	lobby._game.reported = {}
 	for _, id in ipairs(type(game.reported) == 'table' and game.reported or {}) do
 		lobby._game.reported[id] = true

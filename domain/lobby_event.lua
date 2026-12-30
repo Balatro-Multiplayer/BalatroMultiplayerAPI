@@ -26,10 +26,9 @@ MPAPI.LobbyEvent = {
 	-- (mpapi_cancel_vote, Nakama lobbies). Args: { player_id, count, total,
 	-- window } (window: seconds until the vote lapses).
 	CANCEL_VOTE = 'cancel_vote',
-	-- Cancelling the running game uses one of each player's late cancels from
-	-- now on (a ranked game after its first PvP blind). Also a server event
-	-- type. Args: how many this client's player has left this week.
-	CANCEL_LATE = 'cancel_late',
+	-- The running game can no longer be cancelled by vote (a ranked game after
+	-- its first PvP blind). Also a server event type. No args.
+	CANCEL_CLOSED = 'cancel_closed',
 	-- Client-side only: the server is restarting (Nakama lobbies). The
 	-- connection drops next and the lobby is rejoined, under the same code,
 	-- once the server is back. Args: { grace_seconds }.

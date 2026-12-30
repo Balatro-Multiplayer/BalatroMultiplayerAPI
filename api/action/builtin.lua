@@ -128,8 +128,7 @@ MPAPI.ActionType({
 -- has voted within the window, the server ends it: GAME_ENDED, status
 -- 'cancelled', nobody rated. Result params: { playerId, count, total, windowMs }.
 -- Refusals (err.message): not_in_game, not_participant, contested,
--- result_reported, result_pending, too_few_players, already_voted,
--- no_late_cancels (you have none left), other_no_late_cancels.
+-- result_reported, result_pending, cancel_closed, too_few_players, already_voted.
 MPAPI.ActionType({
 	key = 'mpapi_cancel_vote',
 	authoritative = true,
@@ -314,7 +313,7 @@ L.apply_game_started = function(lobby, started)
 	lobby._game.ready = {}
 	lobby._game.reported = {}
 	lobby._game.result_pending = false
-	lobby._game.late_cancels_left = nil
+	lobby._game.cancel_closed = false
 	-- A restart keeps the finished steps' results (the server does too).
 	local results = started.restarted and lobby._game.setup.results or {}
 	lobby._game.setup = { open = nil, results = results }
@@ -331,7 +330,7 @@ L.apply_game_ended = function(lobby, ended)
 	lobby._game.ready = {}
 	lobby._game.reported = {}
 	lobby._game.result_pending = false
-	lobby._game.late_cancels_left = nil
+	lobby._game.cancel_closed = false
 	lobby._game.setup = empty_setup()
 	lobby:_fire(MPAPI.LobbyEvent.GAME_ENDED, {
 		run_id = ended.runId,

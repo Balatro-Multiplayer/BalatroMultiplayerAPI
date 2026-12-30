@@ -59,7 +59,7 @@ L.create_object = function(opts)
 		--   started: nil | { seed, stake, options }
 		--   reported: { [player_id] = true } (players who reported a result)
 		--   result_pending: true while the server holds the started game's result open
-		--   late_cancels_left: nil until cancelling the started game uses a late cancel
+		--   cancel_closed: true once the started game can't be cancelled by vote
 		--   setup: { open = nil | the open Setup, results = { [step id] = result } }
 		-- See api/action/builtin.lua.
 		_game = {
@@ -67,6 +67,7 @@ L.create_object = function(opts)
 			started = nil,
 			reported = {},
 			result_pending = false,
+			cancel_closed = false,
 			setup = { open = nil, results = {} },
 		},
 	}
@@ -294,10 +295,10 @@ L.create_object = function(opts)
 		return self:is_game_started() and features ~= nil and features.cancel_vote == 1
 	end
 
-	-- How many late cancels you have left this week, or nil while cancelling the
-	-- started game uses none (it does in a ranked game after its first PvP blind).
-	function lobby:get_late_cancels_left()
-		return self._game.late_cancels_left
+	-- Whether it is too late to cancel the started game (a ranked game after
+	-- its first PvP blind).
+	function lobby:is_cancel_closed()
+		return self._game.cancel_closed == true
 	end
 
 	function lobby:vote_cancel(cb)
