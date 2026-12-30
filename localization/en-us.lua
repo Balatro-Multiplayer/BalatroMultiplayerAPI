@@ -110,6 +110,7 @@ return {
 			k_match_status_active = 'In Progress',
 			k_match_status_completed = 'Completed',
 			k_match_status_abandoned = 'Abandoned',
+			k_match_status_cancelled = 'Cancelled',
 			k_match_status_terminated = 'Terminated',
 			k_match_status_disputed = 'Disputed',
 			k_match_status_restarted = 'Restarted',

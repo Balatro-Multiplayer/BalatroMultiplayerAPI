@@ -59,6 +59,7 @@ L.create_object = function(opts)
 		--   started: nil | { seed, stake, options }
 		--   reported: { [player_id] = true } (players who reported a result)
 		--   result_pending: true while the server holds the started game's result open
+		--   cancel_closed: true once the started game can't be cancelled by vote
 		--   setup: { open = nil | the open Setup, results = { [step id] = result } }
 		-- See api/action/builtin.lua.
 		_game = {
@@ -66,6 +67,7 @@ L.create_object = function(opts)
 			started = nil,
 			reported = {},
 			result_pending = false,
+			cancel_closed = false,
 			setup = { open = nil, results = {} },
 		},
 	}
@@ -284,6 +286,23 @@ L.create_object = function(opts)
 
 	function lobby:contest(opponent_id, cb)
 		L.contest(self, opponent_id, cb)
+	end
+
+	-- Whether the started game can be cancelled by vote at all: false on a
+	-- server that doesn't know the vote.
+	function lobby:can_vote_cancel()
+		local features = self.server_features
+		return self:is_game_started() and features ~= nil and features.cancel_vote == 1
+	end
+
+	-- Whether it is too late to cancel the started game (a ranked game after
+	-- its first PvP blind).
+	function lobby:is_cancel_closed()
+		return self._game.cancel_closed == true
+	end
+
+	function lobby:vote_cancel(cb)
+		L.vote_cancel(self, cb)
 	end
 
 	function lobby:abandon_game(cb)

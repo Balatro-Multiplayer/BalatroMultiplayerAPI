@@ -122,6 +122,10 @@ local EVENT_HANDLERS = {
 	[MPAPI.LobbyEvent.GAME_ENDED] = function(lobby, data)
 		L.apply_game_ended(lobby, data.data)
 	end,
+	[MPAPI.LobbyEvent.CANCEL_CLOSED] = function(lobby)
+		lobby._game.cancel_closed = true
+		lobby:_fire(MPAPI.LobbyEvent.CANCEL_CLOSED)
+	end,
 }
 
 -- Whether the event `data` takes this client out of `lobby` (kicked, forfeited,

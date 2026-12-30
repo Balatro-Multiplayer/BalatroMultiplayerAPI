@@ -15,13 +15,20 @@ MPAPI.LobbyEvent = {
 	-- seed, stake, options, players, restarted? }. See api/action/builtin.lua.
 	GAME_STARTED = 'game_started',
 	-- The server ended the game: every result is in, the result clock ran
-	-- out, or the host abandoned it (Nakama lobbies). Also a server event
+	-- out, the players cancelled it, or the host abandoned it (Nakama lobbies). Also a server event
 	-- type. Args: { run_id, status, placements }.
 	GAME_ENDED = 'game_ended',
 	-- Client-side only: a player contested the started game (mpapi_contest,
 	-- Nakama lobbies). Fires on every client in the game, the contester
 	-- included. Args: { by, against } (player ids).
 	CONTESTED = 'contested',
+	-- Client-side only: a player voted to cancel the started game
+	-- (mpapi_cancel_vote, Nakama lobbies). Args: { player_id, count, total,
+	-- window } (window: seconds until the vote lapses).
+	CANCEL_VOTE = 'cancel_vote',
+	-- The running game can no longer be cancelled by vote (a ranked game after
+	-- its first PvP blind). Also a server event type. No args.
+	CANCEL_CLOSED = 'cancel_closed',
 	-- Client-side only: the server is restarting (Nakama lobbies). The
 	-- connection drops next and the lobby is rejoined, under the same code,
 	-- once the server is back. Args: { grace_seconds }.

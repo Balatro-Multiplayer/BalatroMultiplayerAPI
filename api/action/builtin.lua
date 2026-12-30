@@ -124,6 +124,28 @@ MPAPI.ActionType({
 	end,
 })
 
+-- Any participant votes to cancel the started game. Once everyone still in it
+-- has voted within the window, the server ends it: GAME_ENDED, status
+-- 'cancelled', nobody rated. Result params: { playerId, count, total, windowMs }.
+-- Refusals (err.message): not_in_game, not_participant, contested,
+-- result_reported, result_pending, cancel_closed, too_few_players, already_voted.
+MPAPI.ActionType({
+	key = 'mpapi_cancel_vote',
+	authoritative = true,
+	on_receive = function(_, _, result)
+		local lobby = MPAPI.get_current_lobby()
+		if not (lobby and type(result) == 'table' and type(result.playerId) == 'string') then
+			return
+		end
+		lobby:_fire(MPAPI.LobbyEvent.CANCEL_VOTE, {
+			player_id = result.playerId,
+			count = result.count,
+			total = result.total,
+			window = (tonumber(result.windowMs) or 0) / 1000,
+		})
+	end,
+})
+
 -- One replay event (api/replay/recorder.lua), stored with the run by the
 -- server and passed on to the other players, who track how far each
 -- player's stream has got. Result params: { playerId, t, opcode, args }.
@@ -291,6 +313,7 @@ L.apply_game_started = function(lobby, started)
 	lobby._game.ready = {}
 	lobby._game.reported = {}
 	lobby._game.result_pending = false
+	lobby._game.cancel_closed = false
 	-- A restart keeps the finished steps' results (the server does too).
 	local results = started.restarted and lobby._game.setup.results or {}
 	lobby._game.setup = { open = nil, results = results }
@@ -298,7 +321,7 @@ L.apply_game_started = function(lobby, started)
 end
 
 -- GAME_ENDED event data: { runId, status, placements }. status is 'agreed',
--- 'partial', 'disputed', 'contested' or 'abandoned' (see the server's results.ts).
+-- 'partial', 'disputed', 'contested', 'cancelled' or 'abandoned' (see the server's results.ts).
 L.apply_game_ended = function(lobby, ended)
 	if type(ended) ~= 'table' then
 		return
@@ -307,6 +330,7 @@ L.apply_game_ended = function(lobby, ended)
 	lobby._game.ready = {}
 	lobby._game.reported = {}
 	lobby._game.result_pending = false
+	lobby._game.cancel_closed = false
 	lobby._game.setup = empty_setup()
 	lobby:_fire(MPAPI.LobbyEvent.GAME_ENDED, {
 		run_id = ended.runId,
@@ -413,7 +437,15 @@ L.contest = function(lobby, opponent_id, cb)
 	end)
 end
 
+-- Any participant: votes to cancel the started game. cb(err).
+L.vote_cancel = function(lobby, cb)
+	ask_server_at_game_end(lobby, 'mpapi_cancel_vote', {}, cb and function(err)
+		cb(err)
+	end)
+end
+
 -- Host only: ends the game with no result (GAME_ENDED, status 'abandoned').
+-- The server refuses it in a matchmade game ('matchmade'): see vote_cancel.
 L.abandon_game = function(lobby, cb)
 	ask_server_at_game_end(lobby, 'mpapi_abandon_game', {}, cb and function(err)
 		cb(err)

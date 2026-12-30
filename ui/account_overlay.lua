@@ -480,6 +480,7 @@ match_status_label_and_colour = function(status)
 	if status == 'restarted' then return localize('k_match_status_restarted'), QUIET_TEXT end
 	if status == 'active' then return localize('k_match_status_active'), G.C.GOLD end
 	if status == 'abandoned' then return localize('k_match_status_abandoned'), QUIET_TEXT end
+	if status == 'cancelled' then return localize('k_match_status_cancelled'), QUIET_TEXT end
 	if status == 'terminated' then return localize('k_match_status_terminated'), QUIET_TEXT end
 	return tostring(status), QUIET_TEXT
 end
