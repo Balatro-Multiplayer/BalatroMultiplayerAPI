@@ -185,7 +185,7 @@ lobby:start_game({ stake = 1, options = {...} })   -- host; fires 'game_started'
 lobby:report_result({ ...placements... })          -- every player; the server fires 'game_ended'
 lobby:set_result_pending(true)                     -- any player; the server holds the run open until you pass false
 lobby:contest(opponent_id, cb)                     -- any player of a matchmade game; the server holds the run unrated for a moderator
-lobby:vote_cancel(cb)                              -- any player; once all agree, 'game_ended' with status 'cancelled' (ranked: only before the first PvP blind ends)
+lobby:vote_cancel(cb)                              -- any player; once all agree, 'game_ended' with status 'cancelled' (ranked, after the first PvP blind: 2 per player per week)
 lobby:abandon_game()  lobby:restart_game()         -- host; abandon_game is refused in a matchmade game
 ```
 
